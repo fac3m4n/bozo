@@ -104,6 +104,36 @@ pub fn unsaved() -> anyhow::Result<BTreeMap<String, u64>> {
     anyhow::bail!("only a worker can say what is unsaved")
 }
 
+/// All that this server's own network devices have sent, in MiB. Those of its machines are not among them.
+pub fn sent_mib() -> Option<f64> {
+    let devices = std::fs::read_dir("/sys/class/net").ok()?.flatten();
+    let sent: Vec<u64> = devices
+        .map(|device| device.path())
+        .filter(|device| device.join("device").exists())
+        .filter_map(|device| {
+            std::fs::read_to_string(device.join("statistics/tx_bytes"))
+                .ok()?
+                .trim()
+                .parse()
+                .ok()
+        })
+        .collect();
+    (!sent.is_empty()).then(|| sent.iter().sum::<u64>() as f64 / f64::from(1 << 20))
+}
+
+/// The part of this server's memory that it could still give out, from 0 to 1.
+pub fn memory_left() -> Option<f64> {
+    left_of(&std::fs::read_to_string("/proc/meminfo").ok()?)
+}
+
+fn left_of(meminfo: &str) -> Option<f64> {
+    let of = |name: &str| -> Option<f64> {
+        let line = meminfo.lines().find_map(|line| line.strip_prefix(name))?;
+        line.trim().strip_suffix("kB")?.trim().parse().ok()
+    };
+    Some(of("MemAvailable:")? / of("MemTotal:").filter(|total| *total > 0.0)?)
+}
+
 /// A machine's own layer is named after it: `mch_4e6a7d2cf02b0871073c.18f5b9f4d1542507`.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn machine_of(layer: &[u8]) -> Option<String> {
@@ -114,7 +144,17 @@ fn machine_of(layer: &[u8]) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::machine_of;
+    use super::{left_of, machine_of};
+
+    #[test]
+    fn the_memory_that_is_left_is_read() {
+        assert_eq!(
+            left_of("MemTotal:  8000 kB\nMemFree: 1 kB\nMemAvailable:   2000 kB\n"),
+            Some(0.25)
+        );
+        assert_eq!(left_of("MemTotal: 0 kB\nMemAvailable: 0 kB\n"), None);
+        assert_eq!(left_of(""), None);
+    }
 
     #[test]
     fn a_layer_says_whose_it_is() {

@@ -10,7 +10,7 @@ use std::time::Duration;
 use tokio::time::{Instant, MissedTickBehavior, interval, timeout};
 
 use crate::cluster::Cluster;
-use crate::guard::{Guard, Next};
+use crate::guard::{Guard, MEMORY_LEFT, Next};
 use crate::notice::{Source, Watch};
 use crate::rescue::{Event, Report, Settings, rescue};
 use crate::virtax::Virtax;
@@ -32,6 +32,8 @@ pub enum Said {
     Ahead(String, u64, Duration),
     /// The server has more unsaved than a notice leaves time to save: so many MiB, of which so many fit.
     TooMuch(u64, u64),
+    /// A point would be needed, and the server has too little memory left to take one.
+    NoMemory(u64, u64),
     /// It all fits again.
     Fits(u64, u64),
     /// Something went wrong that it goes on after.
@@ -125,7 +127,7 @@ async fn tend(cluster: Virtax, worker: String, say: impl Fn(Said)) {
 async fn keep_ahead(cluster: Virtax, guard: Arc<Mutex<Guard>>, say: impl Fn(Said)) {
     let mut turns = interval(GUARD_EVERY);
     turns.set_missed_tick_behavior(MissedTickBehavior::Delay);
-    let mut too_much = false;
+    let (mut too_much, mut no_memory) = (false, false);
     loop {
         turns.tick().await;
         let Some(unsaved) = cluster.unsaved().await else {
@@ -140,7 +142,13 @@ async fn keep_ahead(cluster: Virtax, guard: Arc<Mutex<Guard>>, say: impl Fn(Said
             Next::Fits if std::mem::take(&mut too_much) => say(Said::Fits(all, fits)),
             Next::TooMuch if !std::mem::replace(&mut too_much, true) => say(Said::TooMuch(all, fits)),
             Next::Fits | Next::TooMuch => {}
+            Next::Point(_) if crate::unsaved::memory_left().is_some_and(|left| left < MEMORY_LEFT) => {
+                if !std::mem::replace(&mut no_memory, true) {
+                    say(Said::NoMemory(all, fits));
+                }
+            }
             Next::Point(id) => {
+                no_memory = false;
                 let mib = unsaved.get(&id).copied().unwrap_or(0);
                 let took = match timeout(POINT_WITHIN, cluster.keep(&id, mib)).await {
                     Ok(Ok(took)) => {

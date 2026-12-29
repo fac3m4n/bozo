@@ -170,6 +170,10 @@ async fn main() -> anyhow::Result<ExitCode> {
                     Said::TooMuch(all, fits) => eprintln!(
                         "NOT SAFE: {all} MiB are unsaved, a notice leaves time for {fits}, and points do not help"
                     ),
+                    Said::NoMemory(all, fits) => eprintln!(
+                        "{}: {all} MiB are unsaved, a notice leaves time for {fits}, and this server has too little memory left to save any ahead",
+                        if all > fits { "NOT SAFE" } else { "nearly not safe" }
+                    ),
                     Said::Fits(all, fits) => eprintln!("safe again: {all} MiB are unsaved, and {fits} fit"),
                     Said::Trouble(why) => eprintln!("{why}"),
                 },

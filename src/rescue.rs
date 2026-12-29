@@ -38,6 +38,8 @@ pub struct Settings {
     /// 6 at once well, and 22 at once not at all.
     pub moves_at_most: usize,
     pub sleeps_at_once: usize,
+    /// So many are hibernated first where a wrong idea of the speed could cost machines, to see how fast it goes.
+    pub sleeps_to_measure: usize,
     pub wakes_at_once: usize,
     /// How long to go on trying to wake machines once the server is empty.
     pub wake_for: Duration,
@@ -57,6 +59,7 @@ impl Settings {
             moves_at_first: 3,
             moves_at_most: 6,
             sleeps_at_once: 32,
+            sleeps_to_measure: 4,
             wakes_at_once: 4,
             wake_for: Duration::from_secs(120),
         }
@@ -146,6 +149,36 @@ pub struct Report {
 
 const TELLS_SPEED_MIB: f64 = 256.0;
 
+/// How long saving goes on before what the server sends says how fast it can.
+const MEASURE_FOR: Duration = Duration::from_secs(2);
+
+/// How fast a server sends while it saves, by its own count.
+#[derive(Default)]
+struct Sending {
+    seen: VecDeque<(Instant, f64)>,
+    most_mib_s: Option<f64>,
+}
+
+impl Sending {
+    fn look(&mut self, now: Instant, sent_mib: Option<f64>, saving: bool) {
+        let Some(sent_mib) = sent_mib.filter(|_| saving) else {
+            self.seen.clear();
+            return;
+        };
+        self.seen.push_back((now, sent_mib));
+        // The oldest that is kept is the last one that is old enough.
+        while self.seen.get(1).is_some_and(|(at, _)| now - *at >= MEASURE_FOR) {
+            self.seen.pop_front();
+        }
+        if let Some((at, then)) = self.seen.front()
+            && now - *at >= MEASURE_FOR
+        {
+            let mib_s = (sent_mib - then) / (now - *at).as_secs_f64();
+            self.most_mib_s = Some(self.most_mib_s.map_or(mib_s, |most| most.max(mib_s)));
+        }
+    }
+}
+
 enum Over {
     Move(Subject, Duration, Did),
     Sleep(Subject, Duration, Did),
@@ -192,11 +225,12 @@ pub async fn rescue<C: Cluster>(
     let mut under_way: JoinSet<Over> = JoinSet::new();
     let mut pace = Pace::new(settings.moves_at_first, settings.moves_at_most, begun.elapsed());
     let mut send_mib_s = settings.send_mib_s;
-    let (mut first_move, mut sent_mib) = (None, 0);
+    let (mut first_move, mut moved_mib) = (None, 0);
     // Never taken for faster than we were told, only for slower: a server is slow on just the day it is taken back.
-    let mut save_mib_s = settings.save_mib_s;
+    let mut save_mib_s;
     let (mut saved_mib, mut saved_for, mut saving_since) = (0, Duration::ZERO, None);
     let mut moved = 0;
+    let (mut sending, mut by_saves_mib_s) = (Sending::default(), None::<f64>);
 
     loop {
         // On the server itself it is known what every machine has not saved, and that grows until it is hibernated.
@@ -210,6 +244,12 @@ pub async fn rescue<C: Cluster>(
         if now >= deadline {
             break;
         }
+        // What is told may be wrong, and what is measured may be less than the server could do. So of what was
+        // measured the most counts, and never more than was told.
+        let sent_mib = cluster.sent_mib().await;
+        sending.look(now, sent_mib, !saving.is_empty());
+        let measured = by_saves_mib_s.into_iter().chain(sending.most_mib_s).reduce(f64::max);
+        save_mib_s = settings.save_mib_s.min(measured.unwrap_or(f64::MAX)).max(1.0);
         // All that would have to be saved if every move under way failed at once.
         let at_risk: u64 = waiting.iter().chain(&to_sleep).map(left_mib).sum::<u64>()
             + moving.values().sum::<u64>()
@@ -232,7 +272,7 @@ pub async fn rescue<C: Cluster>(
         // How fast the server sends is not known before a move has been timed: until then calm ones wait for that,
         // as long as there is time to hibernate them after all.
         let (may, cannot): (VecDeque<_>, VecDeque<_>) = waiting.drain(..).partition(|one| {
-            if sent_mib == 0 && one.calm() {
+            if moved_mib == 0 && one.calm() {
                 now < sleep_at
             } else {
                 now + long(one, 0) <= sleep_at
@@ -266,7 +306,7 @@ pub async fn rescue<C: Cluster>(
                 Over::Move(one, from.elapsed(), did)
             });
         }
-        let look_again = if sent_mib == 0 {
+        let look_again = if moved_mib == 0 {
             sleep_at
         } else {
             waiting
@@ -287,7 +327,14 @@ pub async fn rescue<C: Cluster>(
             .sort_by_key(|one| (left_mib(one), one.id.clone()));
         let time = (deadline - now).saturating_sub(settings.save_overhead);
         let fits_mib = (time.as_secs_f64() * save_mib_s) as u64;
-        while saving.len() < settings.sleeps_at_once {
+        // Were it much slower than thought, would there still be time for all? Then there is no need to measure first.
+        let sure = at_risk as f64 <= 0.4 * fits_mib as f64;
+        let at_once = if sent_mib.is_none() || measured.is_some() || sure {
+            settings.sleeps_at_once
+        } else {
+            settings.sleeps_to_measure
+        };
+        while saving.len() < at_once {
             let begun_mib: u64 = saving.values().sum();
             if !saving.is_empty() && to_sleep.front().is_some_and(|one| begun_mib + left_mib(one) > fits_mib) {
                 break;
@@ -313,7 +360,8 @@ pub async fn rescue<C: Cluster>(
         let over = tokio::select! {
             over = under_way.join_next(), if !under_way.is_empty() => over,
             // Waiting ones are looked at again when their time comes, though no move has ended by then.
-            () = sleep_until(look_again.max(now + Duration::from_millis(50))), if !waiting.is_empty() => continue,
+            () = sleep_until(look_again.max(now + Duration::from_millis(50))),
+                if !waiting.is_empty() || (unsaved.is_some() && !to_sleep.is_empty()) => continue,
             () = sleep_until(deadline) => break,
         };
         let at = begun.elapsed();
@@ -323,9 +371,9 @@ pub async fn rescue<C: Cluster>(
                 match did {
                     Did::Done => {
                         // What is still under way is not counted, so this errs to the slow side.
-                        sent_mib += one.carries_mib();
+                        moved_mib += one.carries_mib();
                         if let Some(first) = first_move {
-                            send_mib_s = sent_mib as f64 / first.elapsed().as_secs_f64().max(0.001);
+                            send_mib_s = moved_mib as f64 / first.elapsed().as_secs_f64().max(0.001);
                         }
                         pace.moved(one.carries_mib(), at);
                         moved += 1;
@@ -376,7 +424,7 @@ pub async fn rescue<C: Cluster>(
                         let sending_for = busy_for.saturating_sub(settings.save_overhead).as_secs_f64();
                         // A little memory says more about the overhead than about the way to the pool.
                         if so_far >= TELLS_SPEED_MIB {
-                            save_mib_s = settings.save_mib_s.min(so_far / sending_for.max(0.001));
+                            by_saves_mib_s = Some(so_far / sending_for.max(0.001));
                         }
                         say(
                             at.as_secs_f64(),

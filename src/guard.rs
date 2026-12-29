@@ -17,6 +17,11 @@ use crate::rescue::Settings;
 const TO_BEGIN: Duration = Duration::from_secs(4);
 /// Points begin when this much of what fits is used, so that machines may write on while one is taken.
 const BEGIN_AT: f64 = 0.7;
+/// The same while the speed is only a guess. The first point then says how fast the server really saves.
+const BEGIN_UNMEASURED_AT: f64 = 0.3;
+/// A server with less of its memory left than this takes no points. They need memory while they are kept, and one that
+/// has none left can save nothing any more.
+pub const MEMORY_LEFT: f64 = 0.15;
 /// A point that frees less is not worth what it costs.
 const WORTH_MIB: u64 = 64;
 /// How long after a point its machine has written again to all it keeps writing to, and is left alone.
@@ -126,7 +131,8 @@ impl Guard {
             }
         }
         let (all, fits) = (unsaved.values().sum::<u64>(), self.fits_mib());
-        if (all as f64) < fits as f64 * BEGIN_AT {
+        let guessed = self.told.is_none() && self.speeds.is_empty();
+        if (all as f64) < fits as f64 * if guessed { BEGIN_UNMEASURED_AT } else { BEGIN_AT } {
             return Next::Fits;
         }
         let best = unsaved

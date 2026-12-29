@@ -300,6 +300,11 @@ impl Cluster for Virtax {
         Some(unsaved)
     }
 
+    async fn sent_mib(&self) -> Option<f64> {
+        self.here.as_ref()?;
+        crate::unsaved::sent_mib()
+    }
+
     async fn move_away(&self, id: &str) -> Did {
         self.became(id, self.client.machine(id).move_().wait().await).await
     }

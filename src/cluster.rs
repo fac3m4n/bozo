@@ -75,6 +75,8 @@ pub trait Cluster: Clone + Send + Sync + 'static {
     /// What each machine on this server has not saved yet, in MiB: what a hibernation of it would have to carry.
     /// None where that is not known, as it is only on the server itself.
     fn unsaved(&self) -> impl Future<Output = Option<BTreeMap<String, u64>>> + Send;
+    /// How many MiB this server has sent over its network since it started. None anywhere but on the server itself.
+    fn sent_mib(&self) -> impl Future<Output = Option<f64>> + Send;
     /// Moves a machine live. Once Virtax has agreed to a move, only stopping the machine ends it early, so this is
     /// a commitment: the machine can be neither hibernated nor paused until the move is over.
     fn move_away(&self, id: &str) -> impl Future<Output = Did> + Send;

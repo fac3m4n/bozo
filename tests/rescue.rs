@@ -37,6 +37,8 @@ struct State {
     sleep_fails: usize,
     /// What of each machine is in the pool already, when the rescue runs where that is known.
     kept: Option<u64>,
+    /// What the server has sent, which is only known where that is.
+    sent_mib: f64,
 }
 
 impl Fake {
@@ -67,6 +69,7 @@ impl Fake {
             stubborn: Vec::new(),
             sleep_fails: 0,
             kept: None,
+            sent_mib: 0.0,
         })))
     }
 
@@ -89,6 +92,7 @@ impl Fake {
                 state.mib_s / state.busy as f64
             };
             left -= part * use_of_it * 0.05;
+            self.0.lock().unwrap().sent_mib += part * 0.05;
             sleep(Duration::from_millis(50)).await;
         }
         let mut state = self.0.lock().unwrap();
@@ -135,6 +139,11 @@ impl Cluster for Fake {
                 .map(|(id, (one, _))| (id.clone(), one.memory_mib - kept))
                 .collect(),
         )
+    }
+
+    async fn sent_mib(&self) -> Option<f64> {
+        let state = self.0.lock().unwrap();
+        state.kept.map(|_| state.sent_mib)
     }
 
     async fn move_away(&self, id: &str) -> Did {
@@ -270,6 +279,24 @@ async fn what_was_saved_ahead_leaves_time_to_move() {
     assert!(without.lost.len() >= 4, "{without:?}");
     let with = rescue(&fake(Some(900)), "w0", &settings, |_, _| {}).await.unwrap();
     assert!(with.lost.is_empty(), "{with:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_server_half_as_fast_as_thought_saves_what_it_can() {
+    // As in round 4 of results/rounds: 24 machines, no time for all of them, and the speed was only a guess.
+    let mut saved = Vec::new();
+    for knows_what_it_sends in [false, true] {
+        let fake = Fake::new(&[256; 24], 50).with(|state| {
+            (state.mib_s, state.moves_use) = (110.0, 0.1);
+            state.kept = knows_what_it_sends.then_some(0);
+        });
+        let mut settings = Settings::new(Duration::from_secs(50));
+        settings.save_mib_s = 250.0;
+        let report = rescue(&fake, "w0", &settings, |_, _| {}).await.unwrap();
+        saved.push(24 - report.lost.len());
+    }
+    // One slow move takes half of the network all the while. What is left is enough for about ten.
+    assert!(saved[0] <= 1 && saved[1] >= 10, "{saved:?}");
 }
 
 #[tokio::test(start_paused = true)]
