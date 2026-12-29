@@ -1,0 +1,89 @@
+#!/bin/bash
+# The lab on real servers: four EC2 instances, of the type our free plan allows, about $0.41 an hour in all.
+# Runs on your own computer.
+#
+#   lab/aws up        make ctl, w0, w1 and w2, install virtax on them, and put the lab's programs on ctl
+#   lab/aws ssh CMD   run a command on ctl
+#   lab/aws status    what there is, and what it has cost so far, roughly
+#   lab/aws down      remove all of it
+#
+# Every instance ends itself HOURS (3) after it was made, whatever happens to this script. SSH is open to the address
+# you call from and to nobody else. Everything is tagged project=bozo.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+export AWS_REGION=eu-north-1 AWS_PAGER="" AWS_DEFAULT_OUTPUT=text
+state=.local/aws; type=m7i-flex.large; hours=${HOURS:-3}
+mkdir -p "$state"; chmod 700 "$state"
+tags='{Key=project,Value=bozo}'
+say() { echo "aws: $*" >&2; }
+options=(-i "$state/key" -o StrictHostKeyChecking=accept-new -o "UserKnownHostsFile=$state/known_hosts" -o LogLevel=ERROR -o ConnectTimeout=5)
+
+instances() { aws ec2 describe-instances --filters Name=tag:project,Values=bozo Name=instance-state-name,Values=pending,running,stopping,stopped --query "Reservations[].Instances[].[$1]"; }
+of() { aws ec2 describe-instances --filters Name=tag:project,Values=bozo "Name=tag:Name,Values=$1" Name=instance-state-name,Values=pending,running --query "Reservations[0].Instances[0].$2"; }
+on() { local name=$1; shift; ssh "${options[@]}" "ubuntu@$(of "$name" PublicIpAddress)" "$@"; }
+
+up() {
+    local image vpc subnet zone group mine name extra
+    [[ -z $(instances InstanceId) ]] || { say "there are instances already: lab/aws status"; exit 1; }
+    [[ -f $state/key ]] || ssh-keygen -q -t ed25519 -N '' -f "$state/key"
+    rm -f "$state/known_hosts"
+    aws ec2 describe-key-pairs --key-names bozo > /dev/null 2>&1 \
+        || aws ec2 import-key-pair --key-name bozo --public-key-material "fileb://$state/key.pub" --tag-specifications "ResourceType=key-pair,Tags=[$tags]" > /dev/null
+    image=$(aws ssm get-parameter --name /aws/service/canonical/ubuntu/server/26.04/stable/current/amd64/hvm/ebs-gp3/ami-id --query Parameter.Value)
+    vpc=$(aws ec2 describe-vpcs --filters Name=is-default,Values=true --query 'Vpcs[0].VpcId')
+    read -r subnet zone < <(aws ec2 describe-subnets --filters "Name=vpc-id,Values=$vpc" --query 'Subnets[0].[SubnetId,AvailabilityZone]')
+    mine=$(curl -fsS https://checkip.amazonaws.com)
+    group=$(aws ec2 describe-security-groups --filters Name=group-name,Values=bozo --query 'SecurityGroups[0].GroupId')
+    if [[ $group == None ]]; then
+        group=$(aws ec2 create-security-group --group-name bozo --description "bozo lab" --vpc-id "$vpc" --tag-specifications "ResourceType=security-group,Tags=[$tags]" --query GroupId)
+        aws ec2 authorize-security-group-ingress --group-id "$group" --ip-permissions "IpProtocol=-1,UserIdGroupPairs=[{GroupId=$group}]" > /dev/null
+    fi
+    aws ec2 authorize-security-group-ingress --group-id "$group" --protocol tcp --port 22 --cidr "$mine/32" > /dev/null 2>&1 || true
+    printf '#!/bin/sh\nshutdown -P +%s\n' $((hours * 60)) > "$state/first"
+    for name in ctl w0 w1 w2; do
+        disks='{"DeviceName":"/dev/sda1","Ebs":{"VolumeSize":40,"VolumeType":"gp3","DeleteOnTermination":true}}'
+        extra=''
+        # The pool is a volume of its own, faster than a gp3 volume is unless asked.
+        [[ $name != ctl ]] || { disks+=',{"DeviceName":"/dev/sdf","Ebs":{"VolumeSize":200,"VolumeType":"gp3","Throughput":500,"Iops":6000,"DeleteOnTermination":true}}'; extra=,SecondaryPrivateIpAddressCount=1; }
+        aws ec2 run-instances --image-id "$image" --instance-type "$type" --key-name bozo --count 1 \
+            --cpu-options NestedVirtualization=enabled --instance-initiated-shutdown-behavior terminate \
+            --metadata-options HttpTokens=required --user-data "file://$state/first" --block-device-mappings "[$disks]" \
+            --network-interfaces "DeviceIndex=0,SubnetId=$subnet,Groups=$group,AssociatePublicIpAddress=true$extra" \
+            --tag-specifications "ResourceType=instance,Tags=[$tags,{Key=Name,Value=$name}]" "ResourceType=volume,Tags=[$tags]" > /dev/null
+        say "$name made in $zone, ends itself in $hours hours"
+    done
+    aws ec2 wait instance-running --instance-ids $(instances InstanceId)
+    for name in ctl w0 w1 w2; do
+        for _ in $(seq 40); do on "$name" true 2> /dev/null && break; sleep 3; done
+        on "$name" "cloud-init status --wait > /dev/null; uname -r; ls /dev/kvm" | tr '\n' ' ' >&2; say "$name answers"
+    done
+}
+
+install() {
+    local nodes ingress
+    nodes="ctl=$(of ctl PrivateIpAddress) w0=$(of w0 PrivateIpAddress) w1=$(of w1 PrivateIpAddress) w2=$(of w2 PrivateIpAddress)"
+    ingress=$(of ctl 'NetworkInterfaces[0].PrivateIpAddresses[1].PrivateIpAddress')
+    on ctl "mkdir -p lab bin; cat > lab/key; chmod 600 lab/key" < "$state/key"
+    COPYFILE_DISABLE=1 tar --no-xattrs -czf - -C lab cluster gate cloud | on ctl "tar -xzf - -C bin; mv bin/cloud bin/lab"
+    printf 'NODES="%s"\nINGRESS=%s\nPOOL=/dev/disk/by-id/pool\n' "$nodes" "$ingress" | on ctl "cat > lab/nodes"
+    # The volume that is not mounted is the pool.
+    on ctl 'd=$(lsblk -dnpo NAME,SIZE | awk "\$2 == \"200G\" {print \$1}"); echo "KERNEL==\"$(basename $d)\", SYMLINK+=\"disk/by-id/pool\"" | sudo tee /etc/udev/rules.d/90-pool.rules > /dev/null; sudo udevadm control --reload; sudo udevadm trigger; sleep 1; ls -l /dev/disk/by-id/pool' >&2
+    on ctl "bin/cluster up"
+}
+
+case "${1:-}" in
+    up) up; install ;;
+    install) install ;;
+    ssh) shift; on ctl "$@" ;;
+    on) shift; on "$@" ;;
+    copy) scp "${options[@]}" "$2" "ubuntu@$(of ctl PublicIpAddress):$3" ;;
+    status) instances 'Tags[?Key==`Name`]|[0].Value,InstanceId,InstanceType,State.Name,LaunchTime,PublicIpAddress' ;;
+    down)
+        ids=$(instances InstanceId | tr '\n' ' ')
+        if [[ -n ${ids// /} ]]; then aws ec2 terminate-instances --instance-ids $ids > /dev/null; aws ec2 wait instance-terminated --instance-ids $ids; fi
+        aws ec2 delete-security-group --group-name bozo > /dev/null 2>&1 || true
+        aws ec2 delete-key-pair --key-name bozo > /dev/null 2>&1 || true
+        say "left: instances [$(instances InstanceId)] volumes [$(aws ec2 describe-volumes --filters Name=tag:project,Values=bozo --query 'Volumes[].VolumeId')]"
+        ;;
+    *) sed -n '5,8p' "$0" >&2; exit 2 ;;
+esac

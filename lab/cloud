@@ -1,0 +1,15 @@
+#!/bin/bash
+# What lab/host does for the nested lab, on real servers. Runs on ctl, as ~/bin/lab.
+set -euo pipefail
+. ~/lab/nodes
+address() { local node; for node in $NODES; do [[ $node == "$1="* ]] && { echo "${node#*=}"; return; }; done; echo "no server is named $1" >&2; return 1; }
+at=$(address "$2")
+case "$1" in
+    # The kernel is told to reset the server at once: nothing is synced, nothing is told. It comes back with an empty memory.
+    kill) timeout 5 ssh "$at" "echo 1 | sudo tee /proc/sys/kernel/sysrq; echo b | sudo tee /proc/sysrq-trigger" > /dev/null 2>&1 || true; echo "lab: $2 is gone" >&2 ;;
+    start) for _ in $(seq 60); do ssh -o ConnectTimeout=3 "$at" true 2> /dev/null && exit; sleep 2; done; echo "lab: $2 did not come back" >&2; exit 1 ;;
+    net)
+        card=$(ssh "$at" "ip -o route get 1.1.1.1" | grep -oP 'dev \K\S+')
+        if [[ $3 == none ]]; then ssh "$at" "sudo tc qdisc del dev $card root" 2> /dev/null || true
+        else ssh "$at" "sudo tc qdisc replace dev $card root tbf rate $3 burst 1mb latency 50ms"; fi ;;
+esac

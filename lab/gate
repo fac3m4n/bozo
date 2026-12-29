@@ -14,6 +14,12 @@
 # FULL=1 first fills the other workers with machines of their own, so that nothing can move or wake. They are
 # removed after the server is gone, and what sleeps is woken then, to see whether its memory is right.
 #
+# BUSY=1 adds a machine of 2.5 GiB whose two programs write to memory all the time (lab/guest/dirty.c).
+# NET=1gbit lets the server send no faster than that, to the pool and to the other workers together.
+#
+# Just before the notice every machine writes 16 MiB of random bytes to its disk and syncs them. Their checksum is
+# kept in memory, and compared with the disk, past the file cache, at the end.
+#
 # Each machine draws a token at its start and counts, both in memory only. The worker w0 is killed at the
 # deadline (qemu gets SIGKILL). A machine survived when it runs on another worker, says the same token and
 # goes on counting. One JSON line a run goes to standard output.
@@ -65,13 +71,18 @@ make() {
         (( n % 4 )) || wait
     done
     wait
+    if [[ -n ${BUSY:-} ]]; then
+        disk=$(vx --json disk copy "$base" --name busy | jq -r .id)
+        id=$(vx --json machine create "$disk" --name busy --memory 2560M --cpus 2 --on "$from" --net "eth0=$net" --wait -- sh -c \
+            "cat /proc/sys/kernel/random/uuid > /dev/shm/token; while [ ! -e /go ]; do sleep 0.1; done; /dirty 1024 512 200 & /dirty 1024 512 200 & n=0; while :; do n=\$((n+1)); echo \$n > /dev/shm/n; sleep 0.2; done" | jq -r .id)
+        vx machine fs write "$id" /dirty < "$here/dirty" > /dev/null
+        vx machine exec "$id" -- sh -c "chmod +x /dirty; touch /go"
+        sleep 15
+        count=$((count + 1))
+    fi
     [[ $(machines "[.machines[] | select(.on == \"$from\" and .phase == \"running\")] | length") == "$count" ]] \
         || { say "not every machine runs: see $notes"; cat "$notes"/make.* | tail -5 >&2; exit 1; }
     sleep 5
-    for id in $(machines '.machines[].id'); do
-        vx machine exec "$id" -- cat /dev/shm/token /dev/shm/n > "$notes/before.$id" 2> /dev/null &
-    done
-    wait
 }
 
 leave() {
@@ -87,7 +98,7 @@ leave() {
             machines '.machines[].id' | xargs -P "$at_once" -I{} sh -c \
                 "{ vx machine hibernate {} --wait && vx machine wake {} --wait; } > $notes/leave.{} 2>&1" & ;;
         bozo)
-            bozo rescue "$from" --notice "${notice}s" --save-rate "${SAVE_RATE:-400}" --wake-for "$([[ -n ${FULL:-} ]] && echo 5s || echo 60s)" \
+            bozo rescue "$from" --notice "${notice}s" --save-rate "${SAVE_RATE:-400}" --send-rate "${SEND_RATE:-50}" --wake-for "$([[ -n ${FULL:-} ]] && echo 5s || echo 60s)" \
                 > "$notes/bozo.json" 2> "$notes/bozo.log" & ;;
         *) say "no such way: $way"; exit 2 ;;
     esac
@@ -112,6 +123,15 @@ clean
 say "$count machines on $from, each with $ballast MiB of random memory"
 make
 [[ -z ${FULL:-} ]] || fill
+for id in $(machines '.machines[].id'); do
+    vx machine exec "$id" -- cat /dev/shm/token /dev/shm/n > "$notes/before.$id" 2> /dev/null &
+done
+wait
+[[ -z ${NET:-} ]] || "$host" net "$from" "$NET"
+for id in $(machines ".machines[] | select(.on == \"$from\") | .id"); do
+    vx machine exec "$id" -- sh -c 'dd if=/dev/urandom of=/late bs=1M count=16 2> /dev/null; sync; md5sum /late > /dev/shm/late' &
+done
+wait
 say "notice: $notice s"
 begun=$(now) left_all=null
 leave
@@ -133,18 +153,22 @@ if [[ -n ${FULL:-} ]]; then
     machines '.machines[] | select(.phase == "hibernated") | .id' | xargs -P 4 -I{} vx machine wake {} --wait > /dev/null 2>&1
 fi
 sleep 8
-survived=0
+survived=0 disks_wrong=0
 for id in $(machines ".machines[] | select(.on != null and .on != \"$from\") | .id"); do
     first=$(timeout 10 vx machine exec "$id" -- cat /dev/shm/token /dev/shm/n 2> /dev/null)
     [[ -n $first && $(head -1 <<< "$first") == $(head -1 "$notes/before.$id") ]] || continue
     sleep 0.5
     second=$(timeout 10 vx machine exec "$id" -- cat /dev/shm/n 2> /dev/null)
-    (( ${second:-0} > $(sed -n 2p <<< "$first") )) && survived=$((survived + 1))
+    (( ${second:-0} > $(sed -n 2p <<< "$first") )) || continue
+    timeout 20 vx machine exec "$id" -- sh -c 'echo 3 > /proc/sys/vm/drop_caches; md5sum -c /dev/shm/late' > /dev/null 2>&1 \
+        || { disks_wrong=$((disks_wrong + 1)); say "the disk of $id is wrong"; continue; }
+    survived=$((survived + 1))
 done
 steal=$(vmstat 1 2 | tail -1 | awk '{print $17}')
 jq -nc --arg way "$way" --argjson notice "$notice" --argjson machines "$count" --argjson ballast "$ballast" \
-    --argjson survived "$survived" --argjson left "$at_kill" --argjson empty "$(sed 's/^\./0./' <<< "$left_all")" --argjson steal "${steal:-0}" --argjson asleep "$asleep" --argjson full "${FULL:-0}" \
+    --argjson survived "$survived" --argjson left "$at_kill" --argjson empty "$(sed 's/^\./0./' <<< "$left_all")" --argjson steal "${steal:-0}" --argjson asleep "$asleep" --argjson wrong "$disks_wrong" --arg net "${NET:-}" --argjson busy "${BUSY:-0}" --argjson full "${FULL:-0}" \
     --argjson said "$(cat "$notes/bozo.json" 2> /dev/null || echo null)" \
     '{way: $way, notice_s: $notice, machines: $machines, ballast_mib: $ballast, survived: $survived, on_server_at_deadline: $left, empty_after_s: $empty, steal: $steal, virtax: "0.1.25"}
+        + {disks_wrong: $wrong, busy: ($busy == 1), net: $net}
         + (if $full == 1 then {full: true, asleep: $asleep} else {} end) + (if $said then {bozo: $said} else {} end)'
 say "how many were left, second by second: $notes/left"

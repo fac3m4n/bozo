@@ -16,9 +16,12 @@ releases=https://storage.googleapis.com/virtax-releases/releases/$version
 lab=${LAB_DIR:-$HOME/lab}
 cluster=$lab/cluster
 bin=$lab/bin
-subnet=10.77.0
 subsystem=nqn.2026-12.lab:pool
-workers=(w0:20 w1:21 w2:22)
+# lab/aws writes its own servers' addresses to this file.
+NODES="ctl=10.77.0.10 w0=10.77.0.20 w1=10.77.0.21 w2=10.77.0.22" INGRESS=10.77.0.11 POOL=/dev/disk/by-id/virtio-pool
+[[ ! -f $lab/nodes ]] || . "$lab/nodes"
+read -ra nodes <<< "$NODES"
+ctl=${nodes[0]#*=}
 
 say() { echo "lab: $*" >&2; }
 
@@ -30,9 +33,10 @@ get() { # URL SHA256 FILE
 
 ssh_config() {
     mkdir -p ~/.ssh && chmod 700 ~/.ssh
-    grep -qs "^Host $subnet\.\*" ~/.ssh/config && return
+    grep -qs "^# bozo's lab" ~/.ssh/config && return
     cat >> ~/.ssh/config <<EOF
-Host $subnet.*
+# bozo's lab
+Host ${nodes[*]#*=}
   User ubuntu
   IdentityFile $lab/key
   StrictHostKeyChecking no
@@ -42,13 +46,17 @@ EOF
     chmod 600 ~/.ssh/config
 }
 
+card() { ssh "$1" "ip -o route get 1.1.1.1" | grep -oP 'dev \K\S+'; }
+
 pool() {
     [[ -f $cluster/nguid ]] || cat /proc/sys/kernel/random/uuid > "$cluster/nguid"
-    ssh "$subnet.10" "sudo bash -s" <<EOF
+    local card; card=$(card "$ctl")
+    ssh "$ctl" "sudo bash -s" <<EOF
 set -euo pipefail
-ip addr replace $subnet.11/24 dev eth0
+modinfo nvmet-tcp > /dev/null 2>&1 || { apt-get update -qq; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq linux-modules-extra-\$(uname -r) > /dev/null; }
+ip addr replace $INGRESS/24 dev $card
 cat > /etc/netplan/90-ingress.yaml <<NET
-network: {version: 2, ethernets: {eth0: {addresses: [$subnet.11/24]}}}
+network: {version: 2, ethernets: {$card: {addresses: [$INGRESS/24]}}}
 NET
 chmod 600 /etc/netplan/90-ingress.yaml
 cat > /usr/local/sbin/lab-pool <<'POOL'
@@ -60,11 +68,11 @@ mountpoint -q /sys/kernel/config || mount -t configfs none /sys/kernel/config
 [ -e \$config/ports/1/subsystems/$subsystem ] && exit 0
 mkdir -p \$config/subsystems/$subsystem/namespaces/1 \$config/ports/1
 echo 1 > \$config/subsystems/$subsystem/attr_allow_any_host
-printf %s /dev/disk/by-id/virtio-pool > \$config/subsystems/$subsystem/namespaces/1/device_path
+printf %s \$(readlink -f $POOL) > \$config/subsystems/$subsystem/namespaces/1/device_path
 echo $(cat "$cluster/nguid") > \$config/subsystems/$subsystem/namespaces/1/device_nguid
 echo 1 > \$config/subsystems/$subsystem/namespaces/1/enable
 echo tcp > \$config/ports/1/addr_trtype; echo ipv4 > \$config/ports/1/addr_adrfam
-echo $subnet.10 > \$config/ports/1/addr_traddr; echo 4420 > \$config/ports/1/addr_trsvcid
+echo $ctl > \$config/ports/1/addr_traddr; echo 4420 > \$config/ports/1/addr_trsvcid
 ln -s \$config/subsystems/$subsystem \$config/ports/1/subsystems/$subsystem
 POOL
 chmod +x /usr/local/sbin/lab-pool
@@ -83,7 +91,7 @@ UNIT
 systemctl daemon-reload
 systemctl enable -q --now lab-pool.service
 EOF
-    say "the pool is served at $subnet.10:4420"
+    say "the pool is served at $ctl:4420"
 }
 
 spec() {
@@ -99,14 +107,14 @@ name_servers = ["1.1.1.1", "8.8.8.8"]
 [[cluster.ranges]]
 name = "ports"
 use = "ports"
-blocks = ["$subnet.11/32"]
+blocks = ["$INGRESS/32"]
 only = [{ from = 30000, to = 32767 }]
 
 [cluster.worker]
-outside = "eth0"
+outside = "$(card "${nodes[1]#*=}")"
 
 [cluster.worker.storage.target]
-paths = ["$subnet.10:4420"]
+paths = ["$ctl:4420"]
 subsystem = "$subsystem"
 
 [cluster.worker.storage.pools.shared]
@@ -114,29 +122,30 @@ nguid = "$(cat "$cluster/nguid")"
 
 [[control]]
 name = "ctl"
-ssh = "ubuntu@$subnet.10"
-at = "$subnet.10"
+ssh = "ubuntu@$ctl"
+at = "$ctl"
 
 [[ingress]]
 name = "ingress"
-ssh = "ubuntu@$subnet.10"
-at = "$subnet.11"
-addresses = ["$subnet.11"]
+ssh = "ubuntu@$ctl"
+at = "$INGRESS"
+addresses = ["$INGRESS"]
 EOF
-    local worker name at
-    for worker in "${workers[@]}"; do
-        name=${worker%%:*} at=${worker##*:}
+    local worker name at n=20
+    for worker in "${nodes[@]:1}"; do
+        name=${worker%%=*} at=${worker#*=}
         cat <<EOF
 
 [[worker]]
 name = "$name"
-ssh = "ubuntu@$subnet.$at"
-at = "$subnet.$at"
+ssh = "ubuntu@$at"
+at = "$at"
 
 [worker.storage.target]
 host_nqn = "nqn.2026-12.lab:$name"
-host_id = "00000000-0000-4000-8000-0000000000$at"
+host_id = "00000000-0000-4000-8000-0000000000$n"
 EOF
+        n=$((n + 1))
     done
 }
 
@@ -156,7 +165,7 @@ case "${1:-}" in
         "$bin/virtax-install" up cluster.toml
         ;;
     env)
-        echo "export PATH=$bin:\$PATH VIRTAX_API=$subnet.10 VIRTAX_API_KEY=\$(cat $cluster/.virtax-state/api-key)"
+        echo "export PATH=$bin:\$PATH VIRTAX_API=$ctl VIRTAX_API_KEY=\$(cat $cluster/.virtax-state/api-key)"
         ;;
     *) sed -n '5,6p' "$0" >&2; exit 2 ;;
 esac
