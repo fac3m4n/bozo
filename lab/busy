@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""How long does a live move take when the machine keeps writing, and does its processor time give it away beforehand?
+
+  lab/busy REGION_MIB HOT_MIB RATE_MIB_S [LIMIT_S [WRITERS]]
+
+One machine on w0 runs WRITERS of lab/guest/dirty.c. Its processor time is read inside it for 5 s.
+Then it is moved, for at most LIMIT_S (150). One JSON line.
+"""
+import json, os, re, subprocess, sys, time
+from pathlib import Path
+
+here = Path(__file__).resolve().parent
+region, hot, rate = map(int, sys.argv[1:4])
+limit = float(sys.argv[4]) if len(sys.argv) > 4 else 150.0
+writers = int(sys.argv[5]) if len(sys.argv) > 5 else 1
+os.environ["PATH"] = f"{Path.home()}/lab/bin:{os.environ['PATH']}"
+os.environ["VIRTAX_API"] = "10.77.0.10"
+os.environ["VIRTAX_API_KEY"] = (Path.home() / "lab/cluster/.virtax-state/api-key").read_text().strip()
+
+
+def vx(*said, stdin=None, check=True):
+    done = subprocess.run(["vx", *said], capture_output=True, text=stdin is None, input=stdin)
+    if check and done.returncode:
+        raise SystemExit(f"vx {' '.join(said)}: {done.stderr}")
+    return done.stdout
+
+
+def js(*said):
+    return json.loads(vx("--json", *said))
+
+
+def log(machine):
+    return re.findall(r"^(\d+) mib=(\d+) .* bad=(\d+)", vx("machine", "logs", machine, check=False), re.M)
+
+
+def processor_time(machine):
+    """Seconds of processor time the machine's programs have had, as it says itself: no agent, no rights on the worker."""
+    said = vx("machine", "exec", machine, "--", "head", "-1", "/proc/stat").split()
+    return (sum(map(int, said[1:4])) + sum(map(int, said[6:8]))) / 100
+
+
+net = next(n["id"] for n in js("network", "list")["networks"] if n["name"] == "gate")
+base = next(d["id"] for d in js("disk", "list")["disks"] if d.get("name") == "gate-base")
+disk = js("disk", "copy", base, "--name", "busy")["id"]
+machine = js("machine", "create", disk, "--name", "busy", "--memory", f"{region * writers + 512}M", "--cpus", str(max(2, writers)), "--on", "w0", "--net", f"eth0={net}", "--wait",
+             "--", "sh", "-c", f"while [ ! -e /go ]; do sleep 0.1; done; for n in $(seq {writers}); do /dirty {region} {hot} {rate} & done; wait")["id"]
+try:
+    vx("machine", "fs", "write", machine, "/dirty", stdin=(here / "dirty").read_bytes())
+    vx("machine", "exec", machine, "--", "sh", "-c", "chmod +x /dirty; touch /go")
+    while len(log(machine)) < 3 * writers:
+        time.sleep(1)
+    time.sleep(3)
+    reached = sum(int(s[1]) for s in log(machine)[-writers:])
+    before = processor_time(machine)
+    time.sleep(5)
+    busy = (processor_time(machine) - before) / 5
+    begun = time.time()
+    try:
+        done = subprocess.run(["vx", "machine", "move", machine, "--to", "w1", "--wait"], capture_output=True, text=True, timeout=limit)
+        took, ended = round(time.time() - begun, 1), "moved" if done.returncode == 0 else done.stderr.strip().splitlines()[-1][:160]
+    except subprocess.TimeoutExpired:
+        took, ended = None, f"still moving after {limit:.0f} s"
+    # Is a move under way really beyond recall?
+    recall = None
+    if took is None:
+        done = subprocess.run(["vx", "machine", "hibernate", machine], capture_output=True, text=True)
+        recall = "accepted" if done.returncode == 0 else done.stderr.strip().splitlines()[0][:120]
+    after = log(machine)
+    print(json.dumps({"region_mib": region, "hot_mib": hot, "rate_mib_s": rate, "writers": writers, "reached_mib_s": reached, "net": os.environ.get("NET"), "processors_used": round(busy, 3), "ended": ended, "took_s": took,
+                      "hibernate_while_moving": recall, "bad": sum(int(s[2]) for s in after)}), flush=True)
+finally:
+    vx("machine", "stop", machine, "--force", "--wait", check=False)
+    vx("machine", "remove", machine, "--disks", "all", check=False)

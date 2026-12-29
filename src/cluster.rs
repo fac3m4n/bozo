@@ -5,7 +5,7 @@ use std::future::Future;
 use serde::Serialize;
 
 /// A machine to rescue.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Subject {
     pub id: String,
     pub name: String,
@@ -13,6 +13,32 @@ pub struct Subject {
     pub memory_mib: u64,
     /// Its owner said, by the label `bozo=sleep`, that it is to be hibernated and never moved live.
     pub only_sleep: bool,
+    /// What it said of itself when it was asked; none when it could not say.
+    pub load: Option<Load>,
+}
+
+/// How a machine is doing.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Load {
+    /// The memory it uses, its file cache too: all that a move or a hibernation has to carry.
+    pub used_mib: u64,
+    /// How many processors it keeps busy.
+    pub processors: f64,
+}
+
+impl Subject {
+    /// What a move or a hibernation of it has to carry, at most.
+    pub fn carries_mib(&self) -> u64 {
+        self.load
+            .map_or(self.memory_mib, |load| load.used_mib.min(self.memory_mib))
+            .max(1)
+    }
+
+    /// Whether it writes so little that a move of it is sure to end. A move sends again what is written meanwhile,
+    /// and a machine at rest cannot write much. One that does not say how it is doing is taken for a busy one.
+    pub fn calm(&self) -> bool {
+        self.load.is_some_and(|load| load.processors < 0.05)
+    }
 }
 
 /// How an attempt on a machine ended.
@@ -40,10 +66,9 @@ pub enum Whereabouts {
 pub trait Cluster: Clone + Send + Sync + 'static {
     /// Keeps new machines off `worker`.
     fn fence(&self, worker: &str) -> impl Future<Output = anyhow::Result<()>> + Send;
-    fn machines_on(
-        &self,
-        worker: &str,
-    ) -> impl Future<Output = anyhow::Result<Vec<Subject>>> + Send;
+    fn machines_on(&self, worker: &str) -> impl Future<Output = anyhow::Result<Vec<Subject>>> + Send;
+    /// How a machine is doing, over a second or so. None when it does not say.
+    fn load(&self, one: &Subject) -> impl Future<Output = Option<Load>> + Send;
     /// Moves a machine live. Once Virtax has agreed to a move, only stopping the machine ends it early, so this is
     /// a commitment: the machine can be neither hibernated nor paused until the move is over.
     fn move_away(&self, id: &str) -> impl Future<Output = Did> + Send;

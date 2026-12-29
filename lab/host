@@ -5,6 +5,7 @@
 #   lab/host up          make the network and start ctl, w0, w1, w2
 #   lab/host kill NAME   end a VM at once, as a cloud does at the end of its notice
 #   lab/host start NAME  start a VM again
+#   lab/host net NAME RATE   let a VM send at most so much, such as 1gbit; none takes the limit away
 #   lab/host status      which VMs run, and which answer SSH
 #   lab/host down        end every VM and take the network away (the disks stay)
 #   lab/host wipe        down, and remove the disks, the pool and the cluster's state
@@ -135,6 +136,15 @@ case "${1:-}" in
         ;;
     kill) field "$2" 1 > /dev/null; sudo systemctl kill -s KILL "lab-$2"; say "$2 is gone" ;;
     start) start "$2" ;;
+    net)
+        address=$subnet.$(field "$2" 2)
+        if [[ $3 == none ]]; then
+            ssh "${ssh_options[@]}" "ubuntu@$address" sudo tc qdisc del dev eth0 root 2> /dev/null || true
+        else
+            ssh "${ssh_options[@]}" "ubuntu@$address" sudo tc qdisc replace dev eth0 root tbf rate "$3" burst 1mb latency 50ms
+        fi
+        say "$2 sends at most: $3"
+        ;;
     status)
         for name in $(names); do
             printf '%-4s %-9s %s\n' "$name" "$(systemctl is-active "lab-$name" || true)" "$(answers "$name" && echo answers || echo silent)"
@@ -148,5 +158,5 @@ case "${1:-}" in
         sudo ip link del "$bridge" 2> /dev/null || true
         if [[ $1 == wipe ]]; then rm -rf "$lab/pool.raw" "$lab/cluster"; for name in $(names); do rm -f "$lab/$name".{qcow2,seed,user,net,log}; done; fi
         ;;
-    *) sed -n '5,10p' "$0" >&2; exit 2 ;;
+    *) sed -n '5,11p' "$0" >&2; exit 2 ;;
 esac

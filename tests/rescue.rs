@@ -4,9 +4,18 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use bozo::cluster::{Cluster, Did, Subject, Whereabouts};
+use bozo::cluster::{Cluster, Did, Load, Subject, Whereabouts};
 use bozo::rescue::{Report, Settings, rescue};
 use tokio::time::{Instant, sleep};
+
+const CALM: Load = Load {
+    used_mib: u64::MAX,
+    processors: 0.0,
+};
+const BUSY: Load = Load {
+    used_mib: u64::MAX,
+    processors: 1.0,
+};
 
 /// A server whose moves and saves share its bandwidth, with neighbours of so much room. It is gone at `gone`.
 #[derive(Clone)]
@@ -20,7 +29,7 @@ struct State {
     busy: usize,
     /// More moves than this at once never end.
     chokes_above: usize,
-    /// Machines whose moves never end.
+    /// Machines whose moves never end, because they write faster than the server sends.
     stubborn: Vec<String>,
     /// How many hibernations fail before one works.
     sleep_fails: usize,
@@ -33,7 +42,13 @@ impl Fake {
             .enumerate()
             .map(|(n, &memory_mib)| {
                 let id = format!("m{n:03}");
-                let one = Subject { id: id.clone(), name: id.clone(), memory_mib, only_sleep: false };
+                let one = Subject {
+                    id: id.clone(),
+                    name: id.clone(),
+                    memory_mib,
+                    only_sleep: false,
+                    load: Some(CALM),
+                };
                 (id, (one, Whereabouts::On("w0".into())))
             })
             .collect();
@@ -63,7 +78,10 @@ impl Fake {
         self.0.lock().unwrap().busy += 1;
         let mut left = self.memory(id) as f64;
         while left > 0.0 {
-            let part = { let state = self.0.lock().unwrap(); state.mib_s / state.busy as f64 };
+            let part = {
+                let state = self.0.lock().unwrap();
+                state.mib_s / state.busy as f64
+            };
             left -= part * 0.05;
             sleep(Duration::from_millis(50)).await;
         }
@@ -84,7 +102,17 @@ impl Cluster for Fake {
 
     async fn machines_on(&self, worker: &str) -> anyhow::Result<Vec<Subject>> {
         let state = self.0.lock().unwrap();
-        Ok(state.machines.values().filter(|(_, at)| *at == Whereabouts::On(worker.into())).map(|(one, _)| one.clone()).collect())
+        Ok(state
+            .machines
+            .values()
+            .filter(|(_, at)| *at == Whereabouts::On(worker.into()))
+            .map(|(one, _)| one.clone())
+            .collect())
+    }
+
+    async fn load(&self, one: &Subject) -> Option<Load> {
+        sleep(Duration::from_secs(1)).await;
+        self.0.lock().unwrap().machines[&one.id].0.load
     }
 
     async fn move_away(&self, id: &str) -> Did {
@@ -152,7 +180,11 @@ async fn run(fake: &Fake, notice: u64) -> Report {
 async fn with_time_and_room_nothing_ever_stops() {
     let fake = Fake::new(&[256; 22], 60);
     let report = run(&fake, 60).await;
-    assert_eq!((report.moved, report.woken, report.asleep, report.lost.len()), (22, 0, 0, 0), "{report:?}");
+    assert_eq!(
+        (report.moved, report.woken, report.asleep, report.lost.len()),
+        (22, 0, 0, 0),
+        "{report:?}"
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -171,16 +203,39 @@ async fn full_neighbours_lose_nothing() {
     assert_eq!((report.moved + report.woken, report.asleep), (2, 20), "{report:?}");
 }
 
+fn busy_and_stubborn(fake: Fake, id: &str, load: Option<Load>) -> Fake {
+    fake.with(|state| {
+        state.stubborn = vec![id.into()];
+        state.machines.get_mut(id).unwrap().0.load = load;
+    })
+}
+
 #[tokio::test(start_paused = true)]
-async fn a_move_that_never_ends_costs_only_its_own_machine() {
-    let fake = Fake::new(&[256; 12], 40).with(|state| state.stubborn = vec!["m000".into()]);
+async fn a_busy_machine_that_could_never_move_is_not_lost_to_the_try() {
+    for load in [Some(BUSY), None] {
+        let fake = busy_and_stubborn(Fake::new(&[256, 256, 256, 2048], 40), "m003", load);
+        let report = run(&fake, 40).await;
+        assert_eq!(
+            (report.moved, report.woken, report.lost.len()),
+            (3, 1, 0),
+            "{load:?}: {report:?}"
+        );
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_calm_machine_whose_move_never_ends_costs_only_itself() {
+    let fake = busy_and_stubborn(Fake::new(&[256; 12], 40), "m000", Some(CALM));
     let report = run(&fake, 40).await;
     assert_eq!(report.lost, ["m000"], "{report:?}");
 }
 
 #[tokio::test(start_paused = true)]
 async fn saves_that_fail_are_tried_again() {
-    let fake = Fake::new(&[256; 10], 20).with(|state| { state.sleep_fails = 7; state.room_mib = 0; });
+    let fake = Fake::new(&[256; 10], 20).with(|state| {
+        state.sleep_fails = 7;
+        state.room_mib = 0;
+    });
     let report = run(&fake, 20).await;
     assert_eq!((report.asleep, report.lost.len()), (10, 0), "{report:?}");
 }
@@ -198,7 +253,11 @@ async fn more_than_the_notice_can_save_is_said_to_be_lost() {
     let fake = Fake::new(&[1024; 16], 20);
     let report = run(&fake, 20).await;
     assert!(!report.lost.is_empty());
-    assert_eq!(report.moved + report.woken + report.asleep + report.lost.len(), 16, "{report:?}");
+    assert_eq!(
+        report.moved + report.woken + report.asleep + report.lost.len(),
+        16,
+        "{report:?}"
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -210,8 +269,11 @@ async fn an_empty_server_is_empty_at_once() {
 #[tokio::test(start_paused = true)]
 async fn nothing_is_lost_over_many_sizes_that_fit() {
     let mut seed = 7u64;
-    for round in 0..200 {
-        let mut next = |below: u64| { seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (seed >> 33) % below };
+    for round in 0..2000 {
+        let mut next = |below: u64| {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (seed >> 33) % below
+        };
         let memory: Vec<u64> = (0..1 + next(30)).map(|_| 128 << next(4)).collect();
         // Time enough to hibernate it all, by the settings' own reckoning, and from none to twice as much again.
         let whole: u64 = memory.iter().sum();
@@ -220,6 +282,9 @@ async fn nothing_is_lost_over_many_sizes_that_fit() {
         let room = next(2 * whole);
         let fake = Fake::new(&memory, notice).with(|state| state.room_mib = room);
         let report = run(&fake, notice).await;
-        assert!(report.lost.is_empty(), "round {round}: {memory:?} in {notice} s with room {room}: {report:?}");
+        assert!(
+            report.lost.is_empty(),
+            "round {round}: {memory:?} in {notice} s with room {room}: {report:?}"
+        );
     }
 }

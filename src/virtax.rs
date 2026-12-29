@@ -1,9 +1,12 @@
 //! A real cluster, through Virtax's own SDK.
 
+use std::time::{Duration, Instant};
+
 use anyhow::Context;
+use tokio_stream::StreamExt;
 use virtax::{Arrival, Client, Error, Machine, Phase};
 
-use crate::cluster::{Cluster, Did, Subject, Whereabouts};
+use crate::cluster::{Cluster, Did, Load, Subject, Whereabouts};
 
 /// The label by which a machine's owner says how it is to leave: `bozo=sleep` never moves it live.
 pub const LABEL: &str = "bozo";
@@ -36,8 +39,30 @@ fn subject(machine: Machine) -> Subject {
         id: machine.id.to_string(),
         memory_mib: machine.shape.memory.get().div_ceil(1 << 20),
         only_sleep: machine.labels.get(LABEL).is_some_and(|how| how == "sleep"),
-        name: if machine.name.is_empty() { machine.id.to_string() } else { machine.name },
+        load: None,
+        name: if machine.name.is_empty() {
+            machine.id.to_string()
+        } else {
+            machine.name
+        },
     }
+}
+
+/// The processor time a machine's programs have had, in hundredths of a second: `/proc/stat`'s first line, without
+/// what it spent idle, waiting for a disk, or was not given by its host.
+fn busy_ticks(stat: &str) -> Option<u64> {
+    let mut words = stat.lines().next()?.split_whitespace();
+    if words.next()? != "cpu" {
+        return None;
+    }
+    let ticks: Vec<u64> = words.map_while(|word| word.parse().ok()).collect();
+    (ticks.len() >= 7).then(|| ticks[0] + ticks[1] + ticks[2] + ticks[5] + ticks[6])
+}
+
+fn free_mib(meminfo: &str) -> Option<u64> {
+    let line = meminfo.lines().find_map(|line| line.strip_prefix("MemFree:"))?;
+    let kib: u64 = line.trim().strip_suffix("kB")?.trim().parse().ok()?;
+    Some(kib / 1024)
 }
 
 impl Cluster for Virtax {
@@ -53,6 +78,29 @@ impl Cluster for Virtax {
             .filter(|machine| matches!(machine.phase, Phase::Running | Phase::Paused))
             .map(subject)
             .collect())
+    }
+
+    async fn load(&self, one: &Subject) -> Option<Load> {
+        // Read through Virtax's own init in the machine: nothing is installed, and no shell is needed.
+        let fs = self.client.machine(one.id.as_str()).fs();
+        let read = async |path: &str| -> Option<String> {
+            let mut pieces = fs.read(path, None, None).await.ok()?;
+            let mut whole = Vec::new();
+            while let Some(piece) = pieces.next().await {
+                if let virtax::Read::Chunk(bytes) = piece.ok()? {
+                    whole.extend(bytes);
+                }
+            }
+            String::from_utf8(whole).ok()
+        };
+        let free = free_mib(&read("/proc/meminfo").await?)?;
+        let (before, from) = (busy_ticks(&read("/proc/stat").await?)?, Instant::now());
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let after = busy_ticks(&read("/proc/stat").await?)?;
+        Some(Load {
+            used_mib: one.memory_mib.saturating_sub(free),
+            processors: after.saturating_sub(before) as f64 / 100.0 / from.elapsed().as_secs_f64(),
+        })
     }
 
     async fn move_away(&self, id: &str) -> Did {
@@ -74,5 +122,32 @@ impl Cluster for Virtax {
             (Phase::Running | Phase::Paused, Some(on)) => Whereabouts::On(on.to_string()),
             (phase, _) => Whereabouts::Lost(phase.to_string()),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_machines_own_words_are_read() {
+        assert_eq!(
+            busy_ticks("cpu  11 1 128 200 2 3 4 50 0 0\ncpu0 1 1\n"),
+            Some(11 + 1 + 128 + 3 + 4)
+        );
+        assert_eq!(
+            free_mib("MemTotal:         213452 kB\nMemFree:          184104 kB\n"),
+            Some(179)
+        );
+    }
+
+    #[test]
+    fn what_is_not_understood_is_no_load() {
+        for said in ["", "cpu", "cpu 1 2", "intr 1 2 3 4 5 6 7 8"] {
+            assert_eq!(busy_ticks(said), None, "{said:?}");
+        }
+        for said in ["", "MemFree: much", "MemFree: 12 MB"] {
+            assert_eq!(free_mib(said), None, "{said:?}");
+        }
     }
 }

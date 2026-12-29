@@ -25,6 +25,9 @@ enum What {
         /// How fast the server saves memory to the pool, in MiB a second, all machines together.
         #[arg(long)]
         save_rate: Option<f64>,
+        /// How fast the server sends memory to other servers, in MiB a second, until bozo has timed it.
+        #[arg(long)]
+        send_rate: Option<f64>,
         /// How long to go on trying to wake what sleeps, once the server is empty.
         #[arg(long, value_parser = humantime::parse_duration)]
         wake_for: Option<Duration>,
@@ -33,11 +36,21 @@ enum What {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<ExitCode> {
-    let What::Rescue { worker, notice, save_rate, wake_for } = Said::parse().what;
+    let What::Rescue {
+        worker,
+        notice,
+        save_rate,
+        send_rate,
+        wake_for,
+    } = Said::parse().what;
     let mut settings = Settings::new(notice);
     if let Some(rate) = save_rate {
         anyhow::ensure!(rate.is_finite() && rate > 0.0, "--save-rate must be more than 0");
         settings.save_mib_s = rate;
+    }
+    if let Some(rate) = send_rate {
+        anyhow::ensure!(rate.is_finite() && rate > 0.0, "--send-rate must be more than 0");
+        settings.send_mib_s = rate;
     }
     if let Some(wake_for) = wake_for {
         settings.wake_for = wake_for;
@@ -50,5 +63,9 @@ async fn main() -> anyhow::Result<ExitCode> {
     })
     .await?;
     println!("{}", serde_json::to_string(&report)?);
-    Ok(if report.lost.is_empty() { ExitCode::SUCCESS } else { ExitCode::from(1) })
+    Ok(if report.lost.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    })
 }

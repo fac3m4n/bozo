@@ -109,7 +109,13 @@ mod tests {
 
     #[test]
     fn it_stays_near_the_best_when_too_many_choke() {
-        let best = |at_once: usize| if at_once <= 4 { 100.0 * at_once as f64 } else { 1600.0 / at_once as f64 };
+        let best = |at_once: usize| {
+            if at_once <= 4 {
+                100.0 * at_once as f64
+            } else {
+                1600.0 / at_once as f64
+            }
+        };
         let seen = settles(best);
         assert!(seen.iter().all(|&n| (2..=6).contains(&n)), "{seen:?}");
     }

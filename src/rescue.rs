@@ -25,9 +25,17 @@ pub struct Settings {
     pub save_mib_s: f64,
     /// What a hibernation takes beside its memory.
     pub save_overhead: Duration,
-    /// How fast one live move goes, until moves have been timed.
-    pub move_mib_s: f64,
+    /// How fast the server sends memory to others, all moves together, until moves have been timed.
+    pub send_mib_s: f64,
+    /// A move is begun only when it would be over in time though it took so many times as long as reckoned.
+    pub doubt_calm: f64,
+    /// The same for a machine that is busy, or does not say. Our lab saw busy ones take up to twice as long.
+    pub doubt_busy: f64,
+    /// How long machines may take to say how they are doing.
+    pub ask_for: Duration,
     pub moves_at_first: usize,
+    /// Moves that choke each other cannot be taken back either, so this is never found out by trying. Our lab moved
+    /// 6 at once well, and 22 at once not at all.
     pub moves_at_most: usize,
     pub sleeps_at_once: usize,
     pub wakes_at_once: usize,
@@ -42,9 +50,12 @@ impl Settings {
             margin: (notice / 10).clamp(Duration::from_secs(2), Duration::from_secs(10)),
             save_mib_s: 250.0,
             save_overhead: Duration::from_secs(2),
-            move_mib_s: 100.0,
+            send_mib_s: 50.0,
+            doubt_calm: 2.0,
+            doubt_busy: 4.0,
+            ask_for: Duration::from_secs(2),
             moves_at_first: 3,
-            moves_at_most: 16,
+            moves_at_most: 6,
             sleeps_at_once: 32,
             wakes_at_once: 4,
             wake_for: Duration::from_secs(120),
@@ -63,14 +74,43 @@ impl Settings {
 #[derive(Clone, Debug, Serialize)]
 #[serde(tag = "what", rename_all = "snake_case")]
 pub enum Event {
-    Began { machines: usize, mib: u64, deadline_s: f64 },
-    Moved { machine: String, took_s: f64 },
-    MoveFailed { machine: String, why: String },
-    Sleeping { waiting: usize, moving: usize },
-    Slept { machine: String, took_s: f64 },
-    SleepFailed { machine: String, why: String },
+    Began {
+        machines: usize,
+        mib: u64,
+        deadline_s: f64,
+    },
+    /// How many machines said how they are doing, how many of those are busy, and what all have to carry.
+    Asked {
+        said: usize,
+        busy: usize,
+        carry_mib: u64,
+    },
+    Moved {
+        machine: String,
+        took_s: f64,
+    },
+    MoveFailed {
+        machine: String,
+        why: String,
+    },
+    /// These cannot be moved in time any more, and are hibernated.
+    Sleeping {
+        machines: Vec<String>,
+        moving: usize,
+    },
+    Slept {
+        machine: String,
+        took_s: f64,
+    },
+    SleepFailed {
+        machine: String,
+        why: String,
+    },
     Empty,
-    Woke { machine: String, took_s: f64 },
+    Woke {
+        machine: String,
+        took_s: f64,
+    },
 }
 
 /// How a rescue ended.
@@ -115,9 +155,17 @@ pub async fn rescue<C: Cluster>(
         },
     );
 
-    // Small ones first: the most machines that never stop.
-    let mut ordered = all.clone();
-    ordered.sort_by_key(|one| (one.memory_mib, one.id.clone()));
+    let mut ordered = ask(cluster, all.clone(), settings.ask_for).await;
+    say(
+        begun.elapsed().as_secs_f64(),
+        Event::Asked {
+            said: ordered.iter().filter(|one| one.load.is_some()).count(),
+            busy: ordered.iter().filter(|one| one.load.is_some() && !one.calm()).count(),
+            carry_mib: ordered.iter().map(Subject::carries_mib).sum(),
+        },
+    );
+    // Calm ones first, and of those the small ones: the most machines that never stop.
+    ordered.sort_by_key(|one| (!one.calm(), one.carries_mib(), one.id.clone()));
     let (only_sleep, may_move): (Vec<_>, Vec<_>) = ordered.into_iter().partition(|one| one.only_sleep);
     let mut waiting: VecDeque<Subject> = may_move.into();
     let mut to_sleep: VecDeque<Subject> = only_sleep.into();
@@ -126,8 +174,8 @@ pub async fn rescue<C: Cluster>(
     let mut slept: Vec<Subject> = Vec::new();
     let mut under_way: JoinSet<Over> = JoinSet::new();
     let mut pace = Pace::new(settings.moves_at_first, settings.moves_at_most, begun.elapsed());
-    let mut slowest_mib_s = settings.move_mib_s;
-    let mut timed = false;
+    let mut send_mib_s = settings.send_mib_s;
+    let (mut first_move, mut sent_mib) = (None, 0);
     let mut moved = 0;
 
     loop {
@@ -136,22 +184,45 @@ pub async fn rescue<C: Cluster>(
             break;
         }
         // All that would have to be saved if every move under way failed at once.
-        let at_risk: u64 = waiting.iter().chain(&to_sleep).map(|one| one.memory_mib).sum::<u64>()
+        let at_risk: u64 = waiting.iter().chain(&to_sleep).map(Subject::carries_mib).sum::<u64>()
             + moving.values().sum::<u64>()
             + saving.values().sum::<u64>();
         let sleep_at = deadline.checked_sub(settings.to_save(at_risk)).unwrap_or(now);
 
-        // A move is begun only when it would be over, twice as slow as the slowest so far, before that time.
-        while moving.len() < pace.at_once() {
-            let fits = waiting.front().is_some_and(|one| {
-                let long = Duration::from_secs_f64(2.0 * one.memory_mib as f64 / slowest_mib_s);
-                now + long <= sleep_at
-            });
-            if !fits {
-                break;
-            }
+        // A move cannot be taken back, so it is begun only when it would be over before that time even if it took
+        // much longer than reckoned.
+        let long = |one: &Subject, beside: u64| {
+            let doubt = if one.calm() {
+                settings.doubt_calm
+            } else {
+                settings.doubt_busy
+            };
+            Duration::from_secs_f64(doubt * (beside + one.carries_mib()) as f64 / send_mib_s)
+        };
+        // Those that would not make it even with the server to themselves are hibernated now, not at the last moment.
+        let (may, cannot): (VecDeque<_>, VecDeque<_>) =
+            waiting.drain(..).partition(|one| now + long(one, 0) <= sleep_at);
+        waiting = may;
+        if !cannot.is_empty() {
+            say(
+                begun.elapsed().as_secs_f64(),
+                Event::Sleeping {
+                    machines: cannot.iter().map(|one| one.name.clone()).collect(),
+                    moving: moving.len(),
+                },
+            );
+            to_sleep.extend(cannot);
+        }
+        // The rest go as soon as there is room on the way beside what is under way already.
+        // Hibernations take their part of it too.
+        while moving.len() + saving.len() < pace.at_once()
+            && waiting
+                .front()
+                .is_some_and(|one| now + long(one, moving.values().sum()) <= sleep_at)
+        {
             let Some(one) = waiting.pop_front() else { break };
-            moving.insert(one.id.clone(), one.memory_mib);
+            moving.insert(one.id.clone(), one.carries_mib());
+            first_move.get_or_insert(now);
             let cluster = cluster.clone();
             under_way.spawn(async move {
                 let from = Instant::now();
@@ -159,17 +230,14 @@ pub async fn rescue<C: Cluster>(
                 Over::Move(one, from.elapsed(), did)
             });
         }
-        // The rest cannot be moved in time: it is hibernated now, not at the last moment.
-        if moving.len() < pace.at_once() && !waiting.is_empty() {
-            say(
-                begun.elapsed().as_secs_f64(),
-                Event::Sleeping { waiting: waiting.len(), moving: moving.len() },
-            );
-            to_sleep.extend(waiting.drain(..));
-        }
+        let look_again = waiting
+            .iter()
+            .filter_map(|one| sleep_at.checked_sub(long(one, 0)))
+            .min()
+            .unwrap_or(sleep_at);
         while saving.len() < settings.sleeps_at_once {
             let Some(one) = to_sleep.pop_front() else { break };
-            saving.insert(one.id.clone(), one.memory_mib);
+            saving.insert(one.id.clone(), one.carries_mib());
             let cluster = cluster.clone();
             under_way.spawn(async move {
                 let from = Instant::now();
@@ -177,14 +245,14 @@ pub async fn rescue<C: Cluster>(
                 Over::Sleep(one, from.elapsed(), did)
             });
         }
-        if under_way.is_empty() {
+        if under_way.is_empty() && waiting.is_empty() {
             break;
         }
 
         let over = tokio::select! {
-            over = under_way.join_next() => over,
+            over = under_way.join_next(), if !under_way.is_empty() => over,
             // Waiting ones are looked at again when their time comes, though no move has ended by then.
-            () = sleep_until(sleep_at.max(now + Duration::from_millis(50))), if !waiting.is_empty() => continue,
+            () = sleep_until(look_again.max(now + Duration::from_millis(50))), if !waiting.is_empty() => continue,
             () = sleep_until(deadline) => break,
         };
         let at = begun.elapsed();
@@ -193,20 +261,40 @@ pub async fn rescue<C: Cluster>(
                 moving.remove(&one.id);
                 match did {
                     Did::Done => {
-                        let mib_s = one.memory_mib as f64 / took.as_secs_f64().max(0.001);
-                        slowest_mib_s = if timed { slowest_mib_s.min(mib_s) } else { mib_s };
-                        timed = true;
-                        pace.moved(one.memory_mib, at);
+                        // What is still under way is not counted, so this errs to the slow side.
+                        sent_mib += one.carries_mib();
+                        if let Some(first) = first_move {
+                            send_mib_s = sent_mib as f64 / first.elapsed().as_secs_f64().max(0.001);
+                        }
+                        pace.moved(one.carries_mib(), at);
                         moved += 1;
-                        say(at.as_secs_f64(), Event::Moved { machine: one.name, took_s: took.as_secs_f64() });
+                        say(
+                            at.as_secs_f64(),
+                            Event::Moved {
+                                machine: one.name,
+                                took_s: took.as_secs_f64(),
+                            },
+                        );
                     }
                     Did::NoRoom => {
-                        say(at.as_secs_f64(), Event::MoveFailed { machine: one.name.clone(), why: "no worker has room".into() });
+                        say(
+                            at.as_secs_f64(),
+                            Event::MoveFailed {
+                                machine: one.name.clone(),
+                                why: "no worker has room".into(),
+                            },
+                        );
                         to_sleep.push_back(one);
                     }
                     Did::Not(why) => {
                         pace.called_off(at);
-                        say(at.as_secs_f64(), Event::MoveFailed { machine: one.name.clone(), why });
+                        say(
+                            at.as_secs_f64(),
+                            Event::MoveFailed {
+                                machine: one.name.clone(),
+                                why,
+                            },
+                        );
                         to_sleep.push_back(one);
                     }
                 }
@@ -215,12 +303,28 @@ pub async fn rescue<C: Cluster>(
                 saving.remove(&one.id);
                 match did {
                     Did::Done => {
-                        say(at.as_secs_f64(), Event::Slept { machine: one.name.clone(), took_s: took.as_secs_f64() });
+                        say(
+                            at.as_secs_f64(),
+                            Event::Slept {
+                                machine: one.name.clone(),
+                                took_s: took.as_secs_f64(),
+                            },
+                        );
                         slept.push(one);
                     }
                     Did::NoRoom | Did::Not(_) => {
-                        let why = if let Did::Not(why) = did { why } else { "the pool has no room".into() };
-                        say(at.as_secs_f64(), Event::SleepFailed { machine: one.name.clone(), why });
+                        let why = if let Did::Not(why) = did {
+                            why
+                        } else {
+                            "the pool has no room".into()
+                        };
+                        say(
+                            at.as_secs_f64(),
+                            Event::SleepFailed {
+                                machine: one.name.clone(),
+                                why,
+                            },
+                        );
                         // Never given up before the deadline, and never in a busy loop.
                         sleep(Duration::from_millis(100)).await;
                         to_sleep.push_back(one);
@@ -249,7 +353,10 @@ pub async fn rescue<C: Cluster>(
         under_way.abort_all();
     }
 
-    let woken = wake(cluster, slept, settings, |event| say(begun.elapsed().as_secs_f64(), event)).await;
+    let woken = wake(cluster, slept, settings, |event| {
+        say(begun.elapsed().as_secs_f64(), event)
+    })
+    .await;
 
     // What counts is what the cluster says, not what we think we did.
     let (mut asleep, mut lost, mut elsewhere) = (0, Vec::new(), 0);
@@ -271,12 +378,23 @@ pub async fn rescue<C: Cluster>(
     })
 }
 
-async fn wake<C: Cluster>(
-    cluster: &C,
-    slept: Vec<Subject>,
-    settings: &Settings,
-    mut say: impl FnMut(Event),
-) -> usize {
+/// Asks every machine how it is doing, all at once.
+async fn ask<C: Cluster>(cluster: &C, machines: Vec<Subject>, within: Duration) -> Vec<Subject> {
+    let mut asked = JoinSet::new();
+    for (n, one) in machines.iter().cloned().enumerate() {
+        let cluster = cluster.clone();
+        asked.spawn(async move { (n, timeout(within, cluster.load(&one)).await.ok().flatten()) });
+    }
+    let mut machines = machines;
+    while let Some(said) = asked.join_next().await {
+        if let Ok((n, load)) = said {
+            machines[n].load = load;
+        }
+    }
+    machines
+}
+
+async fn wake<C: Cluster>(cluster: &C, slept: Vec<Subject>, settings: &Settings, mut say: impl FnMut(Event)) -> usize {
     let until = Instant::now() + settings.wake_for;
     let mut waiting: VecDeque<Subject> = slept.into();
     let mut under_way = JoinSet::new();
@@ -298,7 +416,10 @@ async fn wake<C: Cluster>(
         match timeout_at(until, under_way.join_next()).await {
             Ok(Some(Ok((one, took, Did::Done)))) => {
                 woken += 1;
-                say(Event::Woke { machine: one.name, took_s: took.as_secs_f64() });
+                say(Event::Woke {
+                    machine: one.name,
+                    took_s: took.as_secs_f64(),
+                });
             }
             Ok(Some(Ok((one, _, _)))) => waiting.push_back(one),
             Ok(Some(Err(_))) => {}

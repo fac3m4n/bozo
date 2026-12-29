@@ -1,0 +1,12 @@
+#!/bin/sh
+# Builds and tests bozo on the lab's server, in Rust's own image, and puts it in ~/bin there.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+COPYFILE_DISABLE=1 tar --no-xattrs -czf .local/bozo.tgz Cargo.toml Cargo.lock rustfmt.toml src tests
+.local/bin/boxd machine cp .local/bozo.tgz flat-dune:bozo.tgz > /dev/null
+.local/bin/boxd machine exec flat-dune --timeout 400 -- 'set -e; mkdir -p ~/bozo ~/bin; cd ~/bozo; rm -rf src tests; tar xzf ~/bozo.tgz
+docker run --rm -v ~/bozo:/w -v bozo-cargo:/usr/local/cargo/registry -w /w rust:1.100-bookworm sh -c "
+  { rustup component add clippy rustfmt; } > /dev/null 2>&1; cargo fmt; cargo clippy -q --all-targets -- -D warnings && cargo test -q && cargo build -q --release" 2>&1
+sudo install -m 755 -o boxd target/release/bozo ~/bin/bozo; echo built; tar czf ~/bozo-back.tgz Cargo.lock src tests'
+.local/bin/boxd machine cp flat-dune:bozo-back.tgz .local/bozo-back.tgz > /dev/null
+tar -xzf .local/bozo-back.tgz
