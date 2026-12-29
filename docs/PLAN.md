@@ -21,6 +21,7 @@
 | 2 | Hibernation as the safety net | **Done** for small machines: nothing lost in 2 runs |
 | 2b | Busy and large machines: never begin a move that may not end in time | **Done** for one busy machine among small ones ([lab](../results/hard/README.md), [EC2](../results/aws/README.md)). Processor time alone tells busy from calm badly |
 | 3 | `bozo guard`, as a part of the agent | **Done** for large machines at rest: 5 of 5 with it and 0 of 5 without ([results](../results/guard/README.md)) |
+| 3b | The guard leaves alone a machine that points do not help | It says `NOT SAFE`, and the machine keeps its speed |
 | 4 | Agent and notice listeners | **Done** with a made-up EC2 notice: 22 of 22 in 4 runs, also when the agent dies with its server ([results](../results/agent/README.md)). Google's is tested without a server only |
 | 4b | Be done in time when the agent runs on the server itself | One run ended 0.7 s before the server did. Not seen again in 7 runs ([results](../results/agent/README.md)) |
 | 5 | README, 3-minute video, **first hand-in by 31 December** | Handed in |

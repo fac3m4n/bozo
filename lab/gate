@@ -140,7 +140,12 @@ clean
 say "$count machines on $from, each with $ballast MiB of random memory"
 make
 [[ -z ${FULL:-} ]] || fill
-# Time for the ballast to be written, and for a guard to do its work.
+# A machine counts only once its memory is full, and one that does not count cannot be judged at the end.
+for id in $(machines ".machines[] | select(.labels.owner == \"gate\") | .id"); do
+    for _ in $(seq 150); do vx machine exec "$id" -- test -s /dev/shm/n > /dev/null 2>&1 && continue 2; sleep 2; done
+    say "$id does not count"; exit 1
+done
+# Time for a guard to do its work.
 sleep "${WAIT:-0}"
 for id in $(machines '.machines[].id'); do
     vx machine exec "$id" -- cat /dev/shm/token /dev/shm/n > "$notes/before.$id" 2> /dev/null &
@@ -193,10 +198,10 @@ marks=$(machines '[.machines[] | select(.labels["bozo.wake"] != null)] | length'
 survived=0 disks_wrong=0
 for id in $(machines ".machines[] | select(.on != null and .on != \"$from\") | .id"); do
     first=$(timeout 10 vx machine exec "$id" -- cat /dev/shm/token /dev/shm/n 2> /dev/null)
-    [[ -n $first && $(head -1 <<< "$first") == $(head -1 "$notes/before.$id") ]] || continue
+    [[ -n $first && $(head -1 <<< "$first") == $(head -1 "$notes/before.$id") ]] || { say "$id does not answer, or not with its token"; continue; }
     sleep 0.5
     second=$(timeout 10 vx machine exec "$id" -- cat /dev/shm/n 2> /dev/null)
-    (( ${second:-0} > $(sed -n 2p <<< "$first") )) || continue
+    (( ${second:-0} > $(sed -n 2p <<< "$first") )) || { say "$id does not go on counting"; continue; }
     timeout 60 vx machine exec "$id" -- sh -c '[ ! -e /dev/shm/sum ] || md5sum -c /dev/shm/sum' > /dev/null 2>&1 || { say "the memory of $id is wrong"; continue; }
     timeout 20 vx machine exec "$id" -- sh -c 'echo 3 > /proc/sys/vm/drop_caches; md5sum -c /dev/shm/late' > /dev/null 2>&1 \
         || { disks_wrong=$((disks_wrong + 1)); say "the disk of $id is wrong"; continue; }

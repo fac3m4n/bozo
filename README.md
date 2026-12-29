@@ -19,6 +19,17 @@ This is no fault of drain. It is made for upkeep, where nobody is in a hurry: it
 
 [All results](results/), with the raw lines, the runs that went wrong, and what was not tested.
 
+### A server with too much memory for its notice
+
+5 machines with 900 MiB of real data each, on a server that can send only 400 Mbit/s. In 30 s that is not even two of them.
+
+| The nested lab, virtax 0.1.26 | Unsaved at the notice | Saved of 5 |
+|---|---|---|
+| bozo's agent with its guard, 2 runs | 679, 469 MiB | **5, 5** |
+| without the guard, told the real speed, 2 runs | 5.2 GB | 1, 1 |
+| without the guard, not told, 2 runs | 5.2 GB | 0, 0 |
+| `vx node drain`, 1 run | 5.2 GB | 0 |
+
 ## How it works
 
 A machine can leave a server in two ways, and each has a catch:
@@ -30,10 +41,14 @@ A machine can leave a server in two ways, and each has a catch:
 
 bozo uses the first for as long as it can still fall back on the second:
 
+**Before any notice**, the agent's guard keeps the server such that a notice can be met. Virtax's kernel module counts, to the page, what each machine has written since it was last saved. Where all of that would no longer fit in a notice, bozo saves some ahead, as a Virtax point. It takes the machine that frees the most and feels it least, and learns the real speed on the way. If that cannot help, it says `NOT SAFE` now, and not when it is too late.
+
+**At the notice:**
+
 1. **Fence.** No new machine lands on the server.
 2. **Ask.** Every machine says how much memory it uses and how busy it is, all at once, in at most 2 s. Nothing is installed in them.
 3. **Move**, calm and small ones first. A move begins only if it would end in time though it took 2 times as long as reckoned, or 4 times for a busy machine. The first moves are timed, and the pace follows what the network really does.
-4. **Hibernate the rest**, at the last moment that still leaves time to save all of them. If saving turns out slower than expected, that moment comes sooner.
+4. **Hibernate the rest**, at the last moment that still leaves time to save all of them. If saving turns out slower than expected, that moment comes sooner. If there is no time for all, it saves as many machines as fit, the small ones first.
 5. **Wake** them on servers with room. If the server dies first, the bozo on another server does it: each sleeping machine carries a label that says it is to be woken.
 6. **Clear.** Virtax itself confirms that the server holds nothing any more, unwritten disk data included.
 
@@ -57,6 +72,8 @@ bozo agent --cloud aws      # or google, or file: any program can write the noti
 
 Label a machine `bozo=sleep` and it is never moved live, only hibernated.
 
+The agent runs as root, because only root may ask Virtax's kernel module. `--ready-for` says which notice it is always ready for (2 minutes on AWS, else 30 s), and `--ready-for 0s` turns the guard off. A guarded machine can take up to its memory in the pool once more, for its last point.
+
 If your pool is slow, say so with `--save-rate` (MiB/s, 250 unless given). bozo notices a slower one by itself, but only once it has saved something.
 
 ## Try to break it
@@ -75,9 +92,10 @@ CUT=empty lab/gate bozo 30   # killed the moment bozo says "empty"
 
 - **Save a server that dies without notice.** That needs copies made all the time.
 - **Beat physics.** What cannot be saved within the notice is lost, and bozo says which machines those are.
-- **Know for certain which machine is busy.** It goes by processor time, which says little about writing to memory.
+- **Keep a server safe whose machines never rest.** It says `NOT SAFE`, and today its guard may still slow such a machine by trying ([details](results/guard/README.md)).
+- **Know for certain which machine is busy** when it decides about a live move. It goes by processor time, which says little about writing to memory.
 - **Run on a real spot notice, so far.** The notice in our tests has EC2's form, but we send it ourselves. Our AWS plan does not allow spot servers.
-- **Fix EC2.** With nested virtualization on Intel, Virtax machines there can stop by themselves, with or without bozo ([issue 3000](https://github.com/boxd-sh/virtax/issues/3000)). [lab/pin](lab/pin) stopped that in our tests.
+- **Fix EC2.** With nested virtualization on Intel, Virtax machines there can stop by themselves, with or without bozo ([issue 3000](https://github.com/boxd-sh/virtax/issues/3000)). [lab/pin](lab/pin) stopped that in our tests ([numbers](results/ec2-stops/README.md)).
 
 ## What is new
 
@@ -85,10 +103,11 @@ Leaving a spot server is not a new idea: Exostellar, MemVerge and Cast AI sell i
 
 - a whole server of machines against one deadline, in an order and at a pace that come from measuring
 - a safety net that needs no free server
+- a guard that knows, to the page, whether the next notice can be met, and acts before it comes
 - a test anyone can run that really kills the server and counts who is left
 
 ## Licence
 
-bozo is under [Apache-2.0](LICENSE). It talks to Virtax through its SDK, which is Apache-2.0 too, and contains no code of Virtax's core, which has [its own licences](https://github.com/boxd-sh/virtax/blob/main/LICENSE).
+bozo is under [Apache-2.0](LICENSE). It talks to Virtax through its SDK, which is Apache-2.0 too. `src/unsaved.rs` follows the layout of one header of Virtax's kernel module, which is GPL-2.0 or MIT, and is used [under MIT](LICENSE-virtax-abi). There is no code of Virtax's core in it, which has [its own licences](https://github.com/boxd-sh/virtax/blob/main/LICENSE).
 
 `.cursor/` is not part of the program. It holds instructions for the AI assistant this was built with. Those marked `.ecc` are from [ECC](https://github.com/affaan-m/ecc) ([MIT](.cursor/skills/LICENSE-ecc)), and those named `virtax` and `boxd-cli` are their makers' own.
