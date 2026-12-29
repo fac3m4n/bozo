@@ -1,0 +1,38 @@
+== dying
+gate: 22 machines on w0, each with 64 MiB of random memory
+20 {"name":"g11","id":"mch_2e84ec484d3502a702d1","phase":"stopped","ended":null,"waiting":null}
+26 {"name":"g1","id":"mch_99e96d98ab6895b165db","phase":"stopped","ended":null,"waiting":null}
+31 {"name":"g4","id":"mch_aad5334235f5d6270cc3","phase":"stopped","ended":null,"waiting":null}
+141 {"name":"g7","id":"mch_f655b0c8e1f848fb2f7b","phase":"stopped","ended":null,"waiting":null}
+22
+done
+== dying2
+gate: 22 machines on w0, each with 64 MiB of random memory
+5 {"name":"g6","id":"mch_6b8cae59ddc7ad9a78d2","phase":"stopped","ended":null,"waiting":null}
+5 {"name":"g7","id":"mch_7deeb31088d91ee1f6e8","phase":"stopped","ended":null,"waiting":null}
+5 {"name":"g18","id":"mch_b26657406fcd6897f030","phase":"stopped","ended":null,"waiting":null}
+60 {"name":"g17","id":"mch_4e81ce45ccc3ef33fa64","phase":"stopped","ended":null,"waiting":null}
+85 {"name":"g9","id":"mch_7ab71299828cd3cff5c3","phase":"stopped","ended":null,"waiting":null}
+22
+done
+== pt
+ip-172-31-29-111 preemption_timer=N apicv=N
+ip-172-31-27-104 preemption_timer=N apicv=N
+ip-172-31-25-73 preemption_timer=N apicv=N
+gate: 22 machines on w0, each with 64 MiB of random memory
+20 {"name":"g6","id":"mch_4c079e3e11f53862eeee","phase":"stopped","ended":null,"waiting":null}
+20 {"name":"g12","id":"mch_ce4c9d68de7c5a8c1a92","phase":"stopped","ended":null,"waiting":null}
+20 {"name":"g18","id":"mch_63728393ed47f8fb3bea","phase":"stopped","ended":null,"waiting":null}
+45 {"name":"g20","id":"mch_ef70b95d0eca84946156","phase":"stopped","ended":null,"waiting":null}
+22
+gate: 22 machines on w0, each with 64 MiB of random memory
+error: the machine cannot do this in the phase it is in
+  phase: stopped
+0 {"name":"g5","id":"mch_664c3a7a3dc84936c140","phase":"stopped","ended":null,"waiting":null}
+15 {"name":"g16","id":"mch_85147842da1e2db9b4d3","phase":"stopped","ended":null,"waiting":null}
+60 {"name":"g12","id":"mch_9f182a3782518f1206c3","phase":"stopped","ended":null,"waiting":null}
+126 {"name":"g7","id":"mch_848becfcb1e070828ed7","phase":"stopped","ended":null,"waiting":null}
+226 {"name":"g21","id":"mch_7b9a384a5c7254ed6be1","phase":"stopped","ended":null,"waiting":null}
+22
+7.0.0-1021-aws
+model name	: Intel(R) Xeon(R) Platinum 8488C

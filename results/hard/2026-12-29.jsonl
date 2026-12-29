@@ -1,0 +1,4 @@
+{"way":"bozo","notice_s":60,"machines":15,"ballast_mib":64,"survived":15,"on_server_at_deadline":0,"empty_after_s":35.824937836,"steal":0,"virtax":"0.1.25","disks_wrong":0,"busy":true,"net":"1gbit","bozo":{"machines":15,"moved":12,"woken":3,"asleep":0,"lost":[],"empty_after_s":35.384524936}}
+{"way":"drain","notice_s":60,"machines":15,"ballast_mib":64,"survived":14,"on_server_at_deadline":1,"empty_after_s":null,"steal":0,"virtax":"0.1.25","disks_wrong":0,"busy":true,"net":"1gbit"}
+{"way":"bozo","notice_s":60,"machines":15,"ballast_mib":64,"survived":15,"on_server_at_deadline":0,"empty_after_s":36.823711910,"steal":0,"virtax":"0.1.25","disks_wrong":0,"busy":true,"net":"1gbit","bozo":{"machines":15,"moved":1,"woken":14,"asleep":0,"lost":[],"empty_after_s":36.549849254}}
+{"way":"drain","notice_s":60,"machines":15,"ballast_mib":64,"survived":14,"on_server_at_deadline":1,"empty_after_s":null,"steal":0,"virtax":"0.1.25","disks_wrong":0,"busy":true,"net":"1gbit"}

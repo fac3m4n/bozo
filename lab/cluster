@@ -112,6 +112,9 @@ only = [{ from = 30000, to = 32767 }]
 
 [cluster.worker]
 outside = "$(card "${nodes[1]#*=}")"
+# Without put_away a machine wakes only where twice its memory is free. overcommit stays at what it is without it.
+put_away = { file = "/var/lib/virtax/put-away", size = "8GiB" }
+overcommit = 1.0
 
 [cluster.worker.storage.target]
 paths = ["$ctl:4420"]
