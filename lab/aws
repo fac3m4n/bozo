@@ -39,7 +39,8 @@ up() {
         aws ec2 authorize-security-group-ingress --group-id "$group" --ip-permissions "IpProtocol=-1,UserIdGroupPairs=[{GroupId=$group}]" > /dev/null
     fi
     aws ec2 authorize-security-group-ingress --group-id "$group" --protocol tcp --port 22 --cidr "$mine/32" > /dev/null 2>&1 || true
-    printf '#!/bin/sh\nshutdown -P +%s\n' $((hours * 60)) > "$state/first"
+    # Looked at every minute, because a timer of shutdown's own is forgotten when the lab kills a server.
+    printf '#!/bin/sh\necho "* * * * * root [ \\$(date +\\%%s) -lt %s ] || /sbin/shutdown -P now" > /etc/cron.d/bozo-end\n' $(($(date +%s) + hours * 3600)) > "$state/first"
     for name in ctl w0 w1 w2; do
         disks='{"DeviceName":"/dev/sda1","Ebs":{"VolumeSize":40,"VolumeType":"gp3","DeleteOnTermination":true}}'
         extra=''
@@ -64,7 +65,7 @@ install() {
     nodes="ctl=$(of ctl PrivateIpAddress) w0=$(of w0 PrivateIpAddress) w1=$(of w1 PrivateIpAddress) w2=$(of w2 PrivateIpAddress)"
     ingress=$(of ctl 'NetworkInterfaces[0].PrivateIpAddresses[1].PrivateIpAddress')
     on ctl "mkdir -p lab bin; cat > lab/key; chmod 600 lab/key" < "$state/key"
-    COPYFILE_DISABLE=1 tar --no-xattrs -czf - -C lab cluster gate cloud agents metadata dying pin -C ../deploy bozo-agent.service | on ctl "tar -xzf - -C bin; mv bin/cloud bin/lab"
+    COPYFILE_DISABLE=1 tar --no-xattrs -czf - -C lab cluster gate cloud agents metadata dying pin waitpkg -C ../deploy bozo-agent.service | on ctl "tar -xzf - -C bin; mv bin/cloud bin/lab"
     printf 'NODES="%s"\nINGRESS=%s\nPOOL=/dev/disk/by-id/pool\n' "$nodes" "$ingress" | on ctl "cat > lab/nodes"
     # The volume that is not mounted is the pool.
     on ctl 'd=$(lsblk -dnpo NAME,SIZE | awk "\$2 == \"200G\" {print \$1}"); echo "KERNEL==\"$(basename $d)\", SYMLINK+=\"disk/by-id/pool\"" | sudo tee /etc/udev/rules.d/90-pool.rules > /dev/null; sudo udevadm control --reload; sudo udevadm trigger; sleep 1; ls -l /dev/disk/by-id/pool' >&2

@@ -1,0 +1,30 @@
+#!/bin/bash
+# lab/waitpkg: is it WAITPKG that EC2's hypervisor refuses? Asked in https://github.com/boxd-sh/virtax/issues/3000.
+# Runs on ctl. Machines on w0, not pinned, nobody touches them (lab/dying):
+#   one round as it is, with the kernel's full dump of a failure
+#   three with waitpkg hidden from w0's kernel, and so from KVM and the machines
+#   one with it shown again
+set -uo pipefail
+export PATH=$HOME/bin:$PATH; . ~/lab/nodes; eval "$(~/bin/cluster env)"
+for node in $NODES; do [[ $node != w0=* ]] || w0=${node#*=}; done
+grub=/etc/default/grub.d/99-bozo.cfg
+boot() {
+    ssh "$w0" "sudo update-grub 2> /dev/null; sudo systemctl reboot" || true
+    sleep 20
+    for _ in $(seq 60); do ssh -o ConnectTimeout=3 "$w0" true 2> /dev/null && break; sleep 3; done
+    for _ in $(seq 60); do [[ $(vx --json node list | jq -r '.members[]|select(.name=="w0")|.health') == alive ]] && break; sleep 2; done
+}
+round() {
+    ssh "$w0" "echo 1 | sudo tee /sys/module/kvm_intel/parameters/dump_invalid_vmcs > /dev/null; sudo dmesg -C; systemctl is-active pin"
+    echo "## $1: $(ssh "$w0" "grep -o -w -m1 waitpkg /proc/cpuinfo || echo no waitpkg")"
+    dying 240
+    ssh "$w0" "sudo dmesg" > ~/lab/dmesg-"$1"
+    echo "faults in the kernel's log: $(grep -c 'last attempted VM-entry' ~/lab/dmesg-"$1")"
+}
+ssh "$w0" "sudo systemctl disable -q --now pin"
+round shown1
+ssh "$w0" "echo 'GRUB_CMDLINE_LINUX=\"\$GRUB_CMDLINE_LINUX clearcpuid=waitpkg\"' | sudo tee $grub > /dev/null"; boot
+round hidden1; round hidden2; round hidden3
+ssh "$w0" "sudo rm $grub"; boot
+round shown2
+echo "## done"
