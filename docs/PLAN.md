@@ -4,31 +4,30 @@
 
 **Problem:** spot servers cost much less, but vanish 30 to 120 s after a notice, with everything in memory. Virtax's own drain saved 12 of 22 machines in 30 s. By its code it cannot start more than 2 moves every 5 s ([results](../results/gate/README.md)).
 
-**Promise:** no machine is lost to a server that gave notice. It runs elsewhere, or sleeps in shared storage. Where that cannot be kept, bozo says so before the notice comes, not after.
+**Promise:** at every moment, what a server has not saved yet fits in the notice it would get. So a server that gives notice loses no machine. Where the promise cannot be kept, bozo says so before any notice comes. Answers are not held back one by one, unlike in Understudy and Outlive, which also cover servers that die without a word. Saving early does slow a busy machine for a while, so it is done only on servers that need it.
 
 ## Parts
 
+- `bozo guard`: measures how fast each server can save, tracks what each machine has not saved, and takes points early only when the rest would no longer fit. Machines whose memory mostly rests go first: they give the most room and feel it least ([test](../results/early/README.md)).
+- `bozo rescue`: at the notice, fences the server, moves what must stay connected, hibernates the rest in time, and wakes it where there is room.
 - `bozo agent`, on each worker: hears the notice (AWS, Google, or a test trigger).
-- `bozo rescue`: fences the server, plans, paces moves, hibernates the rest in time, wakes them where there is room.
-- `bozo check`: says now whether a server could be emptied in its notice.
 
 ## Steps
 
-Each step ends with something that could be handed in.
-
 | # | Build | Done when |
 |---|---|---|
-| 1 | `bozo rescue` with a fixed pace, in Rust | Saves 22 of 22 in the gate, three runs in a row |
-| 2 | Pace that adjusts itself, and the hibernation safety net | Saves every machine when the other workers are full |
-| 3 | Agent and notice listeners | A fake AWS or Google notice starts the rescue by itself |
-| 4 | Hard cases: busy memory, disk writes, open connections, a different processor | A table of what is saved and what is not, next to plain drain |
+| 0 | **Test: do early points bound the rest for busy machines, at a bearable cost?** | **Done.** Yes for resting memory, at a slowdown of 12 to 17 s. No for a machine that is busy in 1 GiB: leave that for the notice |
+| 1 | `bozo rescue` in Rust, with a pace that adjusts itself | 22 of 22 in the gate, three runs in a row |
+| 2 | Hibernation as the safety net | Nothing lost when the other workers are full |
+| 3 | `bozo guard` | A busy server that plain hibernation cannot save in time is saved |
+| 4 | Agent and notice listeners | A fake AWS or Google notice starts the rescue |
 | 5 | README, 3-minute video, **first hand-in by 31 December** | Handed in |
-| 6 | If time allows: a real spot interruption on AWS, then points taken ahead for busy machines, then `bozo check` | Handed in again by 2 January, 23:59 CET |
-
-If time runs short, cut from the bottom of step 6 upwards. Steps 1, 2 and 4 are what the judges score.
+| 6 | Scale and proof: about 100 machines on a server, hundreds of cuts, connections, other processors | Every run published, failures too |
+| 7 | A real spot interruption on AWS | On video. Final hand-in by 2 January, 23:59 CET |
 
 ## Main risks
 
+- **The guard may rarely be needed.** Where the network can save a whole server in its notice, `bozo rescue` alone is enough. We need a server where it is not, to show the difference fairly.
 - **Hibernating may be all we need.** It was the fastest way in one run. If it stays so on bigger machines, bozo gets simpler: hibernate first, move only what must not pause.
 - **Lab against reality.** All lab servers share one host. Only step 6 shows a real network.
 - **Processors.** A machine only goes on where the processor has the same features.

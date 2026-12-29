@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Do points taken early bound what is left to save when a notice comes, and what do they cost the program inside?
+
+  lab/early REGION_MIB HOT_MIB RATE_MIB_S EVERY_S [WINDOW_S]      (EVERY_S 0: no early points; WINDOW_S 40)
+
+One machine on w0 writes memory (lab/guest/dirty.c). For WINDOW_S a point is taken every EVERY_S and the one before it
+removed. Then the machine is hibernated, as at a notice, and woken. One JSON line: what the program did in the quiet
+20 s before and in the window, what went to the pool, how long the hibernation took, and whether memory came back right.
+"""
+import json, os, re, statistics, subprocess, sys, time
+from pathlib import Path
+
+here = Path(__file__).resolve().parent
+region, hot, rate, every = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), float(sys.argv[4])
+window = float(sys.argv[5]) if len(sys.argv) > 5 else 40.0
+silent = 0  # times the machine did not answer for its log
+os.environ["PATH"] = f"{Path.home()}/lab/bin:{os.environ['PATH']}"
+os.environ["VIRTAX_API"] = "10.77.0.10"
+os.environ["VIRTAX_API_KEY"] = (Path.home() / "lab/cluster/.virtax-state/api-key").read_text().strip()
+
+
+def vx(*said, stdin=None, check=True):
+    done = subprocess.run(["vx", *said], capture_output=True, text=stdin is None, input=stdin)
+    if check and done.returncode:
+        raise SystemExit(f"vx {' '.join(said)}: {done.stderr}")
+    return done.stdout
+
+
+def js(*said):
+    return json.loads(vx("--json", *said))
+
+
+def pool_written():
+    stat = subprocess.check_output(["ssh", "10.77.0.10", "cat /sys/class/block/$(basename $(readlink -f /dev/disk/by-id/virtio-pool))/stat"], text=True)
+    return int(stat.split()[6]) * 512
+
+
+def lines(machine):
+    global silent
+    for _ in range(20):
+        done = subprocess.run(["vx", "machine", "logs", machine], capture_output=True, text=True)
+        if done.returncode == 0:
+            break
+        silent += 1
+        time.sleep(1)
+    return re.findall(r"^(\d+) mib=(\d+) p50_us=([\d.]+) p99_us=([\d.]+) max_ms=([\d.]+) bad=(\d+)", done.stdout, re.M)
+
+
+def fares(some):
+    if not some:
+        return None
+    return {"mib_s": round(statistics.mean(int(s[1]) for s in some), 1), "p50_us": statistics.median(float(s[2]) for s in some),
+            "p99_us": round(statistics.median(float(s[3]) for s in some), 1), "max_ms": max(float(s[4]) for s in some)}
+
+
+net = next((n["id"] for n in js("network", "list")["networks"] if n["name"] == "gate"), None) or js("network", "create", "--name", "gate")["id"]
+base = next((d["id"] for d in js("disk", "list")["disks"] if d.get("name") == "gate-base"), None)
+if base is None:
+    base = js("disk", "from-image", "mirror.gcr.io/library/busybox:1.37", "--name", "gate-base")["id"]
+    vx("disk", "wait", base)
+disk = js("disk", "copy", base, "--name", "early")["id"]
+machine = js("machine", "create", disk, "--name", "early", "--memory", f"{region + 512}M", "--cpus", "2", "--on", "w0", "--net", f"eth0={net}", "--wait",
+             "--", "sh", "-c", f"while [ ! -e /go ]; do sleep 0.1; done; exec /dirty {region} {hot} {rate}")["id"]
+points = []
+try:
+    vx("machine", "fs", "write", machine, "/dirty", stdin=(here / "dirty").read_bytes())
+    vx("machine", "exec", machine, "--", "sh", "-c", "chmod +x /dirty; touch /go")
+    while not lines(machine):
+        time.sleep(1)
+    time.sleep(21)
+    quiet = lines(machine)
+    before, begun, spent = pool_written(), time.time(), []
+    while time.time() - begun < window:
+        if not every:
+            time.sleep(1)
+            continue
+        turn = time.time()
+        point = js("machine", "capture", machine, "--name", "early")["id"]
+        vx("point", "wait", point)
+        spent.append(time.time() - turn)
+        points.append(point)
+        if len(points) > 1:
+            vx("point", "remove", points.pop(0))
+        time.sleep(max(0, min(every - (time.time() - turn), begun + window - time.time())))
+    early = pool_written() - before
+    during = lines(machine)[len(quiet):]
+    time.sleep(1)
+    at, begun = pool_written(), time.time()
+    vx("machine", "hibernate", machine, "--wait")
+    took = time.time() - begun
+    left = pool_written() - at
+    vx("machine", "wake", machine, "--wait")
+    time.sleep(4)
+    every_line = lines(machine)
+    print(json.dumps({"region_mib": region, "hot_mib": hot, "rate_mib_s": rate, "every_s": every, "window_s": window, "points": len(spent),
+                      "point_ready_s": round(statistics.median(spent), 2) if spent else None, "quiet": fares(quiet[-20:]), "during": fares(during),
+                      "early_mib_s": round(early / 2**20 / window, 1), "left_mib": round(left / 2**20), "hibernate_s": round(took, 2),
+                      "mib_each_s": [int(s[1]) for s in during], "log_unanswered": silent, "ran_on": len(every_line) > len(quiet) + len(during), "bad": sum(int(s[5]) for s in every_line)}), flush=True)
+finally:
+    vx("machine", "stop", machine, "--force", "--wait", check=False)
+    vx("machine", "remove", machine, "--disks", "all", check=False)
+    for point in points:
+        vx("point", "remove", point, check=False)
