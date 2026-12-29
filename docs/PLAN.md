@@ -17,17 +17,18 @@
 | # | Build | Done when |
 |---|---|---|
 | 0 | **Test: do early points bound the rest for busy machines, at a bearable cost?** | **Done.** Yes for resting memory, at a slowdown of 12 to 17 s. No for a machine that is busy in 1 GiB: leave that for the notice |
-| 1 | `bozo rescue` in Rust, with a pace that adjusts itself | 22 of 22 in the gate, three runs in a row |
-| 2 | Hibernation as the safety net | Nothing lost when the other workers are full |
+| 1 | `bozo rescue` in Rust, with a pace that adjusts itself | **Done**: 22, 22, 22 ([results](../results/rescue/README.md)) |
+| 2 | Hibernation as the safety net | **Done** for small machines: nothing lost in 2 runs |
+| 2b | Busy and large machines: never begin a move that may not end in time | No machine lost to a stuck move |
 | 3 | `bozo guard` | A busy server that plain hibernation cannot save in time is saved |
 | 4 | Agent and notice listeners | A fake AWS or Google notice starts the rescue |
 | 5 | README, 3-minute video, **first hand-in by 31 December** | Handed in |
 | 6 | Scale and proof: about 100 machines on a server, hundreds of cuts, connections, other processors | Every run published, failures too |
-| 7 | A real spot interruption on AWS | On video. Final hand-in by 2 January, 23:59 CET |
+| 7 | Real servers on AWS: four `m7i-flex.large`, one of them really terminated. A real spot notice needs another plan than our free one | On video. Final hand-in by 2 January, 23:59 CET |
 
 ## Main risks
 
 - **The guard may rarely be needed.** Where the network can save a whole server in its notice, `bozo rescue` alone is enough. We need a server where it is not, to show the difference fairly.
 - **Hibernating may be all we need.** It was the fastest way in one run. If it stays so on bigger machines, bozo gets simpler: hibernate first, move only what must not pause.
-- **Lab against reality.** All lab servers share one host. Only step 6 shows a real network.
+- **Lab against reality.** All lab servers share one host. Only step 7 shows a real network.
 - **Processors.** A machine only goes on where the processor has the same features.
