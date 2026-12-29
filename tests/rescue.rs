@@ -28,6 +28,8 @@ struct State {
     mib_s: f64,
     /// What part of its share a move makes use of. The rest is memory sent again because it was written to.
     moves_use: f64,
+    /// What one machine alone can be saved at, however fast the server is.
+    each_mib_s: f64,
     busy: usize,
     /// More moves than this at once never end.
     chokes_above: usize,
@@ -64,6 +66,7 @@ impl Fake {
             room_mib: u64::MAX,
             mib_s: 400.0,
             moves_use: 1.0,
+            each_mib_s: f64::MAX,
             busy: 0,
             chokes_above: 8,
             stubborn: Vec::new(),
@@ -89,7 +92,7 @@ impl Fake {
         while left > 0.0 {
             let part = {
                 let state = self.0.lock().unwrap();
-                state.mib_s / state.busy as f64
+                (state.mib_s / state.busy as f64).min(state.each_mib_s)
             };
             left -= part * use_of_it * 0.05;
             self.0.lock().unwrap().sent_mib += part * 0.05;
@@ -297,6 +300,22 @@ async fn a_server_half_as_fast_as_thought_saves_what_it_can() {
     }
     // One slow move takes half of the network all the while. What is left is enough for about ten.
     assert!(saved[0] <= 1 && saved[1] >= 10, "{saved:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_few_slow_machines_are_not_taken_for_a_slow_server() {
+    // As in round 3 of seed 3: each is saved slowly, and all of them together fast. All at once they need 12 s.
+    let fake = Fake::new(&[120; 22], 30).with(|state| {
+        (state.mib_s, state.each_mib_s, state.kept) = (1000.0, 10.0, Some(0));
+        for (one, _) in state.machines.values_mut() {
+            one.only_sleep = true;
+        }
+    });
+    let mut settings = Settings::new(Duration::from_secs(30));
+    settings.save_mib_s = 250.0;
+    let report = rescue(&fake, "w0", &settings, |_, _| {}).await.unwrap();
+    assert!(report.lost.is_empty(), "{report:?}");
+    assert!(report.empty_after_s.is_some_and(|after| after < 17.0), "{report:?}");
 }
 
 #[tokio::test(start_paused = true)]

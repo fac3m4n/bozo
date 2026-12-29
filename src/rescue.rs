@@ -149,33 +149,62 @@ pub struct Report {
 
 const TELLS_SPEED_MIB: f64 = 256.0;
 
-/// How long saving goes on before what the server sends says how fast it can.
-const MEASURE_FOR: Duration = Duration::from_secs(2);
+/// How long each step of finding out how fast a server can send takes.
+const STEP: Duration = Duration::from_millis(500);
+/// A server that seemed full is tried with more again after this long: something else may have been in the way.
+const FULL_FOR: Duration = Duration::from_secs(3);
+/// More machines at once are worth it while they make it this much faster.
+const FASTER: f64 = 1.2;
 
-/// How fast a server sends while it saves, by its own count.
-#[derive(Default)]
+/// How fast a server can send, found by saving ever more machines at once until that makes it no faster.
+///
+/// What a few machines reach says nothing yet: each is slow by itself, and the server may have room for many more.
 struct Sending {
-    seen: VecDeque<(Instant, f64)>,
+    at_once: usize,
+    /// What `at_once` was before it was last raised.
+    before: usize,
+    since: Option<(Instant, f64)>,
     most_mib_s: Option<f64>,
+    /// Since when more at once made it no faster.
+    full: Option<Instant>,
 }
 
 impl Sending {
-    fn look(&mut self, now: Instant, sent_mib: Option<f64>, saving: bool) {
-        let Some(sent_mib) = sent_mib.filter(|_| saving) else {
-            self.seen.clear();
+    fn look(&mut self, now: Instant, sent_mib: Option<f64>, saving: usize) {
+        let Some(sent_mib) = sent_mib.filter(|_| saving > 0) else {
+            self.since = None;
             return;
         };
-        self.seen.push_back((now, sent_mib));
-        // The oldest that is kept is the last one that is old enough.
-        while self.seen.get(1).is_some_and(|(at, _)| now - *at >= MEASURE_FOR) {
-            self.seen.pop_front();
+        let (at, then) = *self.since.get_or_insert((now, sent_mib));
+        if now - at < STEP {
+            return;
         }
-        if let Some((at, then)) = self.seen.front()
-            && now - *at >= MEASURE_FOR
-        {
-            let mib_s = (sent_mib - then) / (now - *at).as_secs_f64();
-            self.most_mib_s = Some(self.most_mib_s.map_or(mib_s, |most| most.max(mib_s)));
+        self.since = Some((now, sent_mib));
+        let mib_s = (sent_mib - then) / (now - at).as_secs_f64();
+        match self.most_mib_s {
+            // With fewer than were allowed, it is no wonder that it is no faster.
+            Some(most) if mib_s < most * FASTER => {
+                if self.full.is_some_and(|full| now - full >= FULL_FOR) {
+                    self.full = None;
+                } else if self.full.is_none() && saving >= self.at_once {
+                    // The last ones made it no faster. They only make each other end later.
+                    self.full = Some(now);
+                    self.at_once = self.before;
+                }
+            }
+            _ => self.full = None,
         }
+        self.most_mib_s = Some(self.most_mib_s.map_or(mib_s, |most| most.max(mib_s)));
+        // Only as many more as there is reason for: what is begun cannot be taken back.
+        if self.full.is_none() && saving >= self.at_once {
+            self.before = self.at_once;
+            self.at_once += self.at_once.div_ceil(2);
+        }
+    }
+
+    /// What the server can do, once that is known.
+    fn mib_s(&self) -> Option<f64> {
+        self.most_mib_s.filter(|_| self.full.is_some())
     }
 }
 
@@ -230,7 +259,14 @@ pub async fn rescue<C: Cluster>(
     let mut save_mib_s;
     let (mut saved_mib, mut saved_for, mut saving_since) = (0, Duration::ZERO, None);
     let mut moved = 0;
-    let (mut sending, mut by_saves_mib_s) = (Sending::default(), None::<f64>);
+    let mut by_saves_mib_s = None::<f64>;
+    let mut sending = Sending {
+        at_once: settings.sleeps_to_measure,
+        before: settings.sleeps_to_measure,
+        since: None,
+        most_mib_s: None,
+        full: None,
+    };
 
     loop {
         // On the server itself it is known what every machine has not saved, and that grows until it is hibernated.
@@ -244,11 +280,14 @@ pub async fn rescue<C: Cluster>(
         if now >= deadline {
             break;
         }
-        // What is told may be wrong, and what is measured may be less than the server could do. So of what was
-        // measured the most counts, and never more than was told.
+        // What is told may be wrong. The server's own count says better how fast it is than the saves that are over.
         let sent_mib = cluster.sent_mib().await;
-        sending.look(now, sent_mib, !saving.is_empty());
-        let measured = by_saves_mib_s.into_iter().chain(sending.most_mib_s).reduce(f64::max);
+        sending.look(now, sent_mib, saving.len());
+        let measured = if sent_mib.is_some() {
+            sending.mib_s()
+        } else {
+            by_saves_mib_s
+        };
         save_mib_s = settings.save_mib_s.min(measured.unwrap_or(f64::MAX)).max(1.0);
         // All that would have to be saved if every move under way failed at once.
         let at_risk: u64 = waiting.iter().chain(&to_sleep).map(left_mib).sum::<u64>()
@@ -316,7 +355,7 @@ pub async fn rescue<C: Cluster>(
                 .unwrap_or(sleep_at)
         };
         let look_again = if unsaved.is_some() {
-            look_again.min(now + Duration::from_millis(500))
+            look_again.min(now + Duration::from_millis(250))
         } else {
             look_again
         };
@@ -329,10 +368,10 @@ pub async fn rescue<C: Cluster>(
         let fits_mib = (time.as_secs_f64() * save_mib_s) as u64;
         // Were it much slower than thought, would there still be time for all? Then there is no need to measure first.
         let sure = at_risk as f64 <= 0.4 * fits_mib as f64;
-        let at_once = if sent_mib.is_none() || measured.is_some() || sure {
+        let at_once = if sent_mib.is_none() || sure {
             settings.sleeps_at_once
         } else {
-            settings.sleeps_to_measure
+            settings.sleeps_at_once.min(sending.at_once)
         };
         while saving.len() < at_once {
             let begun_mib: u64 = saving.values().sum();
