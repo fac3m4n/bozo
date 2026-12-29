@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Keeps every thread of every virtax-vmm on one processor of the host. Runs as root on a worker.
+"""lab/pin [PREFIX]: keeps every thread of every virtax-vmm on one processor of the host. Runs as root on a worker.
+With a PREFIX (virtax-cpu) only the threads whose name begins with it.
 
 On EC2 with nested virtualization a machine can stop with "entry failed on cpu 0: 0x7" after a thread of its vmm moved
 from one processor to another (https://github.com/actions/runner-images/issues/15441, https://github.com/boxd-sh/virtax/issues/3000).
 A thread is given the processor with the fewest such threads when it is first seen, and stays there. The threads of a
 machine with several processors go to several of the host's.
 """
-import os, time
+import os, sys, time
 from collections import Counter
 
+only = sys.argv[1] if len(sys.argv) > 1 else ""
 kept = {}  # thread: processor
 while True:
     seen = set()
@@ -20,6 +22,9 @@ while True:
             for thread in map(int, os.listdir(f"/proc/{pid}/task")):
                 seen.add(thread)
                 if thread not in kept:
+                    with open(f"/proc/{pid}/task/{thread}/comm") as name:
+                        if not name.read().startswith(only):
+                            continue
                     load = Counter(kept.values())
                     kept[thread] = min(range(os.cpu_count()), key=lambda cpu: (load[cpu], cpu))
                     os.sched_setaffinity(thread, {kept[thread]})
