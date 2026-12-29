@@ -133,6 +133,8 @@ name = "ingress"
 ssh = "ubuntu@$ctl"
 at = "$INGRESS"
 addresses = ["$INGRESS"]
+# Without this nothing from outside reaches a public port.
+edge = ["$(card "$ctl")"]
 EOF
     local worker name at n=20
     for worker in "${nodes[@]:1}"; do

@@ -24,6 +24,11 @@
 # SLOW=400mbit is the same from before the machines are made, and until the end of the run. WAIT (0) is how many seconds
 # pass between the last write of the machines and the notice, and MEMORY_MIB (256) is what each is given.
 #
+# CALLS=1 holds a TCP connection open to every machine from before the notice to after the end, through the cluster's
+# public address (lab/calls). CALLER is the server it is held from, by its address; without it, the one this runs on.
+#
+# KILL=none leaves it to somebody else to end the server at the deadline (lab/aws end).
+#
 # CUT=empty kills the server the moment bozo calls it empty, and not at the deadline. DISK_MIB (16) is what every
 # machine writes to its disk just before the notice.
 #
@@ -50,11 +55,34 @@ since() { echo "$(now) - $1" | bc; }
 machines() { vx --json machine list | jq -r "$1"; }
 alive() { [[ $(vx --json node list | jq -r ".members[] | select(.name == \"$1\") | .health") == alive ]]; }
 
+hold() {
+    local id name made said=()
+    while read -r id name; do
+        made=$(vx --json port allocate ports tcp --to "$id:eth0:7" --name "call-$name" | jq -r '"\(.address):\(.port)"')
+        said+=("$made=$name")
+    done < <(machines ".machines[] | select(.on == \"$from\" and .labels.owner == \"gate\") | \"\(.id) \(.name)\"")
+    if [[ -n ${CALLER:-} ]]; then
+        ssh "$CALLER" "cat > /tmp/calls" < "$here/calls"
+        ssh "$CALLER" "python3 /tmp/calls ${said[*]}" > "$notes/calls.json" 2> "$notes/calls.log" &
+    else
+        "$here/calls" "${said[@]}" > "$notes/calls.json" 2> "$notes/calls.log" &
+    fi
+    calls=$!; disown "$calls"
+    for _ in $(seq 60); do grep -q "are open" "$notes/calls.log" && return; sleep 0.5; done
+    say "the connections could not be opened"; cat "$notes/calls.log" >&2; exit 1
+}
+
+let_go() {
+    if [[ -n ${CALLER:-} ]]; then ssh "$CALLER" "pkill -TERM -f '^python3 [/]tmp/calls'"; else kill -TERM "$calls"; fi
+    for _ in $(seq 90); do [[ -s $notes/calls.json ]] && return; sleep 0.5; done
+}
+
 clean() {
     "$host" start "$from" 2> /dev/null
     for _ in $(seq 90); do alive "$from" && break; sleep 1; done
     vx node undrain "$from" > /dev/null 2>&1; vx node include "$from" > /dev/null 2>&1
     local id
+    for id in $(vx --json port list | jq -r '.ports[] | select(.name | startswith("call-")) | .id'); do vx port release "$id" > /dev/null 2>&1; done
     for _ in 1 2 3 4 5 6; do
         for id in $(machines '.machines[].id'); do
             { vx machine stop "$id" --force --wait; vx machine remove "$id" --disks all; } > /dev/null 2>&1 &
@@ -79,7 +107,7 @@ make() {
         (
             disk=$(vx --json disk copy "$base" --name "g$n" | jq -r .id)
             vx machine create "$disk" --name "g$n" --memory "${MEMORY_MIB:-256}M" ${SLEEP:+--label bozo=sleep} --label owner=gate --on "$from" --net "eth0=$net" --wait -- sh -c \
-                "mount -o remount,size=95% /dev/shm; cat /proc/sys/kernel/random/uuid > /dev/shm/token; dd if=/dev/urandom of=/dev/shm/b bs=1M count=$ballast 2> /dev/null; md5sum /dev/shm/b > /dev/shm/sum; n=0; while :; do n=\$((n+1)); echo \$n > /dev/shm/n; sleep 0.2; done"
+                "${CALLS:+nc -ll -p 7 -e cat & }mount -o remount,size=95% /dev/shm; cat /proc/sys/kernel/random/uuid > /dev/shm/token; dd if=/dev/urandom of=/dev/shm/b bs=1M count=$ballast 2> /dev/null; md5sum /dev/shm/b > /dev/shm/sum; n=0; while :; do n=\$((n+1)); echo \$n > /dev/shm/n; sleep 0.2; done"
         ) > "$notes/make.$n" 2>&1 &
         (( n % 4 )) || wait
     done
@@ -152,6 +180,7 @@ for id in $(machines '.machines[].id'); do
     vx machine exec "$id" -- cat /dev/shm/token /dev/shm/n > "$notes/before.$id" 2> /dev/null &
 done
 wait
+[[ -z ${CALLS:-} ]] || hold
 [[ -z ${NET:-} ]] || "$host" net "$from" "$NET"
 for id in $(machines ".machines[] | select(.on == \"$from\") | .id"); do
     # It goes on in the machine when the way to it is slow, and this is asked again below.
@@ -186,7 +215,7 @@ while (( $(echo "$(since "$begun") < $notice" | bc) )); do
         sleep 0.5
     fi
 done
-"$host" kill "$from"
+[[ ${KILL:-} == none ]] || "$host" kill "$from"
 echo "$begun $notice $way $(now)" > /tmp/bozo-notice
 at_kill=$(tail -1 "$notes/left" | cut -d' ' -f2)
 wait
@@ -220,13 +249,16 @@ for id in $(machines ".machines[] | select(.on != null and .on != \"$from\") | .
         || { disks_wrong=$((disks_wrong + 1)); say "the disk of $id is wrong"; continue; }
     survived=$((survived + 1))
 done
+[[ -z ${CALLS:-} ]] || let_go
 steal=$(vmstat 1 2 | tail -1 | awk '{print $17}')
 jq -nc --arg way "$way" --argjson notice "$notice" --argjson machines "$count" --argjson ballast "$ballast" \
     --argjson survived "$survived" --argjson left "$at_kill" --argjson empty "$(sed 's/^\./0./' <<< "$left_all")" --argjson steal "${steal:-0}" --argjson asleep "$asleep" --argjson at_cut "$at_cut" --argjson marks "$marks" --argjson owners "$owners" --argjson wrong "$disks_wrong" --arg net "${NET:-}" --argjson busy "${BUSY:-0}" --arg cut "${CUT:-deadline}" --argjson disk "${DISK_MIB:-16}" \
     --arg virtax "$(vx version | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" | head -1)" --argjson full "${FULL:-0}" \
+    --argjson calls "$(cat "$notes/calls.json" 2> /dev/null || echo null)" \
     --argjson said "$(cat "$notes/bozo.json" 2> /dev/null || echo null)" \
     --argjson unsaved "${unsaved:-null}" --argjson free "${free:-null}" --argjson unknown "$disks_unknown" --arg slow "${SLOW:-}" --argjson memory "${MEMORY_MIB:-256}" \
     '{unsaved_mib: $unsaved, free_mib: $free, disks_unknown: $unknown, slow: $slow, memory_mib: $memory, way: $way, notice_s: $notice, machines: $machines, ballast_mib: $ballast, survived: $survived, on_server_at_deadline: $left, empty_after_s: $empty, steal: $steal, virtax: $virtax, cut: $cut, disk_mib: $disk}
         + {asleep_at_cut: $at_cut, marks_left: $marks, owners_labels: $owners, disks_wrong: $wrong, busy: ($busy == 1), net: $net}
+        + (if $calls then {calls: $calls} else {} end)
         + (if $full == 1 then {full: true, asleep: $asleep} else {} end) + (if $said then {bozo: $said} else {} end)'
 say "how many were left, second by second: $notes/left"

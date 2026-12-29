@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""lab/calls ADDRESS:PORT=NAME ...: holds one TCP connection open to every machine, and says what became of each.
+
+Ten times a second it sends the next number over every connection. The machine sends back what it gets (nc and cat).
+A connection was kept when it is the same one to the end, every number came back, once and in order, and the last ones
+too. It is never opened again: one that breaks stays broken. SIGTERM ends the sending. Then it waits up to LAST (30) s
+for the answers that are still out, and writes one JSON line for all of them to standard output.
+"""
+import json, os, selectors, signal, socket, sys, time
+
+EVERY = 0.1
+LAST = float(os.environ.get("LAST", 30))
+
+
+class Call:
+    def __init__(self, said):
+        where, self.name = said.split("=", 1)
+        host, port = where.rsplit(":", 1)
+        self.socket = socket.create_connection((host, int(port)), timeout=10)
+        self.socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        self.socket.setblocking(False)
+        self.sent = self.back = 0
+        self.unsent = self.unread = b""
+        self.heard = time.monotonic()
+        self.silent = 0.0  # the longest time without an answer
+        self.broke = None
+
+    def ask(self):
+        self.sent += 1
+        self.unsent += b"%d\n" % self.sent
+        self.push()
+
+    def push(self):
+        try:
+            if self.unsent:
+                self.unsent = self.unsent[self.socket.send(self.unsent):]
+        except BlockingIOError:
+            pass
+        except OSError as error:
+            self.broke = self.broke or str(error)
+
+    def hear(self):
+        try:
+            got = self.socket.recv(65536)
+        except BlockingIOError:
+            return
+        except OSError as error:
+            self.broke = self.broke or str(error)
+            return
+        if not got:
+            self.broke = self.broke or "closed by the other side"
+            return
+        now = time.monotonic()
+        self.silent, self.heard = max(self.silent, now - self.heard), now
+        *lines, self.unread = (self.unread + got).split(b"\n")
+        for line in lines:
+            if line != b"%d" % (self.back + 1):
+                self.broke = self.broke or f"{line[:20]!r} came back where {self.back + 1} was next"
+                return
+            self.back += 1
+
+
+def main():
+    calls = [Call(said) for said in sys.argv[1:]]
+    ears = selectors.DefaultSelector()
+    for call in calls:
+        ears.register(call.socket, selectors.EVENT_READ, call)
+    ending = []
+    signal.signal(signal.SIGTERM, lambda *_: ending.append(time.monotonic()))
+    print(f"calls: {len(calls)} connections are open", file=sys.stderr, flush=True)
+    due = time.monotonic()
+    while True:
+        now = time.monotonic()
+        alive = [call for call in calls if not call.broke]
+        if ending and (now - ending[0] > LAST or all(call.back == call.sent for call in alive)):
+            break
+        if now >= due:
+            for call in alive:
+                call.push() if ending else call.ask()
+            due = max(due + EVERY, now)
+        for key, _ in ears.select(max(0.0, due - time.monotonic())):
+            key.data.hear()
+            if key.data.broke:
+                ears.unregister(key.fileobj)
+    for call in calls:
+        if not call.broke and call.back != call.sent:
+            call.broke = f"{call.sent - call.back} of {call.sent} numbers never came back"
+        # A silence that never ended counts too.
+        if call.broke or call.back != call.sent:
+            call.silent = max(call.silent, time.monotonic() - call.heard)
+    silences = sorted(call.silent for call in calls)
+    print(json.dumps({
+        "connections": len(calls), "kept": sum(not call.broke for call in calls),
+        "silent_median_s": round(silences[len(silences) // 2], 2) if silences else None,
+        "silent_longest_s": round(silences[-1], 2) if silences else None,
+        "answers": sum(call.back for call in calls),
+        "broken": {call.name: call.broke for call in calls if call.broke},
+        "silent_s": {call.name: round(call.silent, 2) for call in calls},
+    }))
+
+
+if __name__ == "__main__":
+    main()
