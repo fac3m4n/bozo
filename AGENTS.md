@@ -1,6 +1,6 @@
-# virtax-hack
+# bozo
 
-Our entry for the [virtax holiday hackathon](https://virtax.dev/hackathon/). Read `docs/research/` before proposing or building anything.
+Our entry for the [virtax holiday hackathon](https://virtax.dev/hackathon/). bozo gets every running machine off a virtax server before the cloud takes the server back. The plan is `docs/PLAN.md`. Read it and `docs/research/` before proposing or building anything.
 
 ## The hackathon
 

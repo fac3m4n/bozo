@@ -1,6 +1,6 @@
 # Ranked ideas
 
-Written 29 December 2026. Scores are our judgement, out of 5. **Fit**: what it does with Virtax and how hard it is, which is all the judges score. **New**: distance from the 143 public entries in [entries.md](entries.md). **Ship**: odds of a finished, measured entry by 2 January.
+Written 29 December 2026. Scores are our judgement, out of 5. **Fit**: what it does with Virtax and how hard it is, which is all the judges score. **New**: distance from the 143 public entries in [entries.md](entries.md), not from products on the market. **Ship**: odds of a finished, measured entry by 2 January.
 
 | # | Idea | Fit | New | Ship | Total |
 |---|---|---|---|---|---|
@@ -28,7 +28,7 @@ Written 29 December 2026. Scores are our judgement, out of 5. **Fit**: what it d
 4. A check beforehand that the other workers have the room and the processor features, with a warning while there is still time.
 5. A test that really cuts the server off at the deadline and counts what survived, next to plain `vx node drain`.
 
-**Prior work:** [SpotCheck](https://doi.org/10.1145/2741948.2741953) (EuroSys 2015) did bounded-time migration on Xen. We found no entry that mentions spot or preemption notices.
+**Prior work:** [SpotCheck](https://doi.org/10.1145/2741948.2741953) (EuroSys 2015) did bounded-time migration on Xen. We found no entry that mentions spot or preemption notices. Outside the hackathon the idea is not new: see [prior-art.md](prior-art.md).
 
 **Nearest entries:** Understudy, Lazarus, Outlive and As You Were handle a server that dies *without* warning. Understudy holds every answer for a new point, 321 to 478 ms by its own figures. We use the warning, so normal traffic is not held back. Lifeboat restores from off-site backups. vx-pack moves machines to share memory.
 
