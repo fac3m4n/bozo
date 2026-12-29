@@ -22,8 +22,11 @@ const WORTH_MIB: u64 = 64;
 /// How long after a point its machine has written again to all it keeps writing to, and is left alone.
 const SETTLED: Duration = Duration::from_secs(20);
 const LEAVE_ALONE: Duration = Duration::from_secs(60);
-/// A machine that was too busy for a point to help may have come to rest since: then it is tried again.
-const FORGET_BUSY: Duration = Duration::from_secs(600);
+/// Every page a machine writes after a point costs it, so a point has to last. One that is undone faster than this
+/// is not repeated before this time is over, and then only after twice as long each time. The machine may come to
+/// rest one day, so it is never given up for good.
+const TO_LAST: Duration = Duration::from_secs(600);
+const AT_MOST: Duration = Duration::from_secs(4 * 3600);
 /// A smaller point says more about its overhead than about the way to the pool.
 const TELLS_SPEED_MIB: u64 = 256;
 
@@ -32,6 +35,31 @@ struct Known {
     point_at: Option<Instant>,
     /// What it had unsaved again once it had settled after a point: the part that a point cannot free.
     busy_mib: Option<u64>,
+    /// What the last point kept.
+    kept_mib: u64,
+    /// How many points in a row did not last.
+    in_vain: u32,
+}
+
+impl Known {
+    fn lasted(&self, mib: u64) -> bool {
+        self.point_at.is_none() || mib < self.kept_mib.div_ceil(2) || mib > 2 * self.kept_mib
+    }
+
+    /// Whether another point of it may be taken, now that it has `mib` unsaved.
+    fn may(&self, now: Instant, mib: u64) -> bool {
+        let Some(at) = self.point_at else { return true };
+        let wait = if !self.lasted(mib) {
+            TO_LAST.saturating_mul(2u32.saturating_pow(self.in_vain)).min(AT_MOST)
+        } else if mib > 2 * self.kept_mib {
+            // That is not what it had before, written again, but new.
+            LEAVE_ALONE
+        } else {
+            // The part that came back, against the part of the time that is over: at this pace, would it last?
+            TO_LAST.mul_f64(mib as f64 / self.kept_mib.max(1) as f64)
+        };
+        now >= at + wait.max(LEAVE_ALONE)
+    }
 }
 
 #[derive(Debug)]
@@ -105,11 +133,11 @@ impl Guard {
             .iter()
             .filter_map(|(id, &mib)| {
                 let known = self.known.get(id).copied().unwrap_or_default();
-                if known.point_at.is_some_and(|at| now < at + LEAVE_ALONE) {
+                if !known.may(now, mib) {
                     return None;
                 }
-                let long_ago = known.point_at.is_none_or(|at| now >= at + FORGET_BUSY);
-                let busy = known.busy_mib.filter(|_| !long_ago).unwrap_or(0);
+                // One that is tried again after long may have changed: what it kept writing to then says nothing now.
+                let busy = known.busy_mib.filter(|_| known.lasted(mib)).unwrap_or(0);
                 let frees = mib.saturating_sub(busy);
                 // Every busy page costs its machine once a point, so of two that free as much the calmer one goes.
                 (frees >= WORTH_MIB).then_some((frees.saturating_sub(busy), frees, id))
@@ -122,16 +150,19 @@ impl Guard {
         }
     }
 
-    /// A point of `mib` was in the pool after `took`, or could not be taken.
-    pub fn pointed(&mut self, now: Instant, id: &str, kept: Option<(u64, Duration)>) {
+    /// A point was taken of a machine that had `mib` unsaved. It was in the pool after `took`, or could not be kept.
+    pub fn pointed(&mut self, now: Instant, id: &str, mib: u64, took: Option<Duration>) {
+        let before = self.known.get(id).copied().unwrap_or_default();
         self.known.insert(
             id.to_owned(),
             Known {
                 point_at: Some(now),
                 busy_mib: None,
+                kept_mib: mib,
+                in_vain: if before.lasted(mib) { 0 } else { before.in_vain + 1 },
             },
         );
-        if let Some((mib, took)) = kept.filter(|(mib, _)| *mib >= TELLS_SPEED_MIB) {
+        if let Some(took) = took.filter(|_| mib >= TELLS_SPEED_MIB) {
             self.speeds.push(mib as f64 / took.as_secs_f64().max(0.001));
             if self.speeds.len() > 5 {
                 self.speeds.remove(0);
@@ -168,28 +199,65 @@ mod tests {
     async fn the_machine_that_frees_the_most_goes_first_and_is_then_left_alone() {
         let mut guard = guard();
         let now = Instant::now();
-        let before = unsaved(&[("a", 900), ("b", 1000), ("c", 30)]);
-        assert_eq!(guard.next(now, &before), Next::Point("b".into()));
-        guard.pointed(now, "b", None);
-        assert_eq!(guard.next(now, &before), Next::Point("a".into()));
-        guard.pointed(now, "a", None);
-        // 1,930 MiB is more than it likes and still fits.
-        assert_eq!(guard.next(now, &before), Next::Fits);
+        assert_eq!(
+            guard.next(now, &unsaved(&[("a", 900), ("b", 1000), ("c", 30)])),
+            Next::Point("b".into())
+        );
+        guard.pointed(now, "b", 1000, Some(Duration::from_secs(5)));
+        // It writes again at once, and still another one goes next.
+        assert_eq!(
+            guard.next(now, &unsaved(&[("a", 900), ("b", 990), ("c", 30)])),
+            Next::Point("a".into())
+        );
+        guard.pointed(now, "a", 900, Some(Duration::from_secs(5)));
+        // 1,920 MiB is more than it likes and still fits.
+        assert_eq!(
+            guard.next(now, &unsaved(&[("a", 900), ("b", 990), ("c", 30)])),
+            Next::Fits
+        );
+    }
+
+    /// How often a machine is pointed in `hours`, that writes `mib_s` until it has written to all of `mib` again.
+    fn points_of(mib: u64, mib_s: f64, hours: u64) -> usize {
+        let (mut guard, begun, mut last, mut points) = (guard(), Instant::now(), None, 0);
+        for look in 0..hours * 1800 {
+            let now = begun + Duration::from_secs(2 * look);
+            let has = last.map_or(mib, |last: Instant| ((now - last).as_secs_f64() * mib_s) as u64);
+            let has = has.min(mib);
+            // The other one writes to all of its memory again within a moment.
+            match guard.next(now, &unsaved(&[("one", has), ("other", 1500)])) {
+                Next::Point(id) if id == "one" => {
+                    guard.pointed(now, "one", has, Some(Duration::from_secs(20)));
+                    (last, points) = (Some(now), points + 1);
+                }
+                Next::Point(id) => guard.pointed(now, &id, 1500, Some(Duration::from_secs(12))),
+                Next::Fits | Next::TooMuch => {}
+            }
+        }
+        points
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_machine_that_a_point_does_not_help_is_not_asked_again_for_nothing() {
+    async fn a_machine_that_never_rests_is_tried_ever_more_rarely() {
+        // At once, then after 10, 20, 40 and 80 minutes, however fast it writes. Every minute would be 240.
+        for mib_s in [8.0, 16.0, 30.0, 400.0] {
+            let points = points_of(2400, mib_s, 4);
+            assert!((1..=5).contains(&points), "{mib_s} MiB/s: {points}");
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_server_that_no_point_helps_is_said_not_to_be_safe() {
         let mut guard = guard();
         let begun = Instant::now();
         let all = unsaved(&[("busy", 2500)]);
         assert_eq!(guard.next(begun, &all), Next::Point("busy".into()));
-        guard.pointed(begun, "busy", Some((2500, Duration::from_secs(25))));
-        // It has written to all of it again 20 s later, and is no better a minute after that.
-        assert_eq!(guard.next(begun + Duration::from_secs(21), &all), Next::TooMuch);
-        assert_eq!(guard.next(begun + Duration::from_secs(90), &all), Next::TooMuch);
-        // Ten minutes later it may have calmed down.
+        guard.pointed(begun, "busy", 2500, Some(Duration::from_secs(25)));
+        for after in [21, 90, 599] {
+            assert_eq!(guard.next(begun + Duration::from_secs(after), &all), Next::TooMuch);
+        }
         assert_eq!(
-            guard.next(begun + Duration::from_secs(601), &all),
+            guard.next(begun + Duration::from_secs(600), &all),
             Next::Point("busy".into())
         );
     }
@@ -199,12 +267,12 @@ mod tests {
         let mut guard = guard();
         let begun = Instant::now();
         for id in ["calm", "hot"] {
-            guard.pointed(begun, id, None);
+            guard.pointed(begun, id, 4000, None);
         }
         guard.next(begun + Duration::from_secs(20), &unsaved(&[("calm", 10), ("hot", 600)]));
         let later = unsaved(&[("calm", 810), ("hot", 1400)]);
         assert_eq!(
-            guard.next(begun + Duration::from_secs(90), &later),
+            guard.next(begun + Duration::from_secs(300), &later),
             Next::Point("calm".into())
         );
     }
@@ -213,17 +281,17 @@ mod tests {
     fn what_was_told_is_only_lowered_by_measuring_and_a_guess_is_replaced() {
         let now = Instant::now();
         let mut told = guard();
-        told.pointed(now, "a", Some((1000, Duration::from_secs(2))));
+        told.pointed(now, "a", 1000, Some(Duration::from_secs(2)));
         assert_eq!(told.save_mib_s(), 100.0);
         for _ in 0..3 {
-            told.pointed(now, "a", Some((1000, Duration::from_secs(20))));
+            told.pointed(now, "a", 1000, Some(Duration::from_secs(20)));
         }
         assert_eq!(told.save_mib_s(), 40.0);
         let mut guessed = Guard::new(Settings::new(Duration::from_secs(30)), None);
         assert_eq!(guessed.save_mib_s(), 250.0);
-        guessed.pointed(now, "a", Some((10, Duration::from_secs(1))));
+        guessed.pointed(now, "a", 10, Some(Duration::from_secs(1)));
         assert_eq!(guessed.save_mib_s(), 250.0);
-        guessed.pointed(now, "a", Some((1000, Duration::from_secs(1))));
+        guessed.pointed(now, "a", 1000, Some(Duration::from_secs(1)));
         assert_eq!(guessed.save_mib_s(), 800.0);
     }
 }

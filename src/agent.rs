@@ -142,10 +142,10 @@ async fn keep_ahead(cluster: Virtax, guard: Arc<Mutex<Guard>>, say: impl Fn(Said
             Next::Fits | Next::TooMuch => {}
             Next::Point(id) => {
                 let mib = unsaved.get(&id).copied().unwrap_or(0);
-                let kept = match timeout(POINT_WITHIN, cluster.keep(&id, mib)).await {
+                let took = match timeout(POINT_WITHIN, cluster.keep(&id, mib)).await {
                     Ok(Ok(took)) => {
                         say(Said::Ahead(id.clone(), mib, took));
-                        Some((mib, took))
+                        Some(took)
                     }
                     Ok(Err(error)) => {
                         say(Said::Trouble(format!("no point of {id}: {error:#}")));
@@ -162,7 +162,7 @@ async fn keep_ahead(cluster: Virtax, guard: Arc<Mutex<Guard>>, say: impl Fn(Said
                 guard
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
-                    .pointed(Instant::now(), &id, kept);
+                    .pointed(Instant::now(), &id, mib, took);
             }
         }
     }
