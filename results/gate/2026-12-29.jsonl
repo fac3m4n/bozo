@@ -1,0 +1,5 @@
+{"way":"drain","notice_s":30,"machines":22,"ballast_mib":64,"survived":12,"on_server_at_deadline":10,"empty_after_s":null,"steal":0,"virtax":"0.1.25"}
+{"way":"move:3","notice_s":30,"machines":22,"ballast_mib":64,"survived":22,"on_server_at_deadline":0,"empty_after_s":13.220205285,"steal":0,"virtax":"0.1.25"}
+{"way":"hibernate:3","notice_s":30,"machines":22,"ballast_mib":64,"survived":22,"on_server_at_deadline":0,"empty_after_s":13.755750063,"steal":0,"virtax":"0.1.25"}
+{"way":"drain","notice_s":30,"machines":22,"ballast_mib":64,"survived":12,"on_server_at_deadline":10,"empty_after_s":null,"steal":0,"virtax":"0.1.25"}
+{"way":"move:3","notice_s":30,"machines":22,"ballast_mib":64,"survived":22,"on_server_at_deadline":0,"empty_after_s":13.261039359,"steal":0,"virtax":"0.1.25"}
