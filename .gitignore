@@ -1,0 +1,18 @@
+# Workspace-only tools, logins, vendor docs and sources. Holds credentials: never commit.
+.local/
+
+# Virtax cluster state: operator API key, node keys, CA
+.virtax-state/
+cluster.toml
+*.api-key
+
+.env
+.env.*
+!.env.example
+
+target/
+node_modules/
+dist/
+__pycache__/
+.venv/
+.DS_Store
