@@ -1,0 +1,2 @@
+gate: 22 machines on w0, each with 64 MiB of random memory
+22

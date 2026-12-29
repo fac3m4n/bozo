@@ -20,18 +20,18 @@
 | 1 | `bozo rescue` in Rust, with a pace that adjusts itself | **Done**: 22, 22, 22 ([results](../results/rescue/README.md)) |
 | 2 | Hibernation as the safety net | **Done** for small machines: nothing lost in 2 runs |
 | 2b | Busy and large machines: never begin a move that may not end in time | **Done** for one busy machine among small ones ([lab](../results/hard/README.md), [EC2](../results/aws/README.md)). Processor time alone tells busy from calm badly |
-| 3 | `bozo guard` | A busy server that plain hibernation cannot save in time is saved |
+| 3 | `bozo guard`, as a part of the agent | **Done** for large machines at rest: 5 of 5 with it and 0 of 5 without ([results](../results/guard/README.md)) |
 | 4 | Agent and notice listeners | **Done** with a made-up EC2 notice: 22 of 22 in 4 runs, also when the agent dies with its server ([results](../results/agent/README.md)). Google's is tested without a server only |
-| 4b | Be done in time when the agent runs on the server itself | One run ended 0.7 s before the server did. Find out why |
+| 4b | Be done in time when the agent runs on the server itself | One run ended 0.7 s before the server did. Not seen again in 7 runs ([results](../results/agent/README.md)) |
 | 5 | README, 3-minute video, **first hand-in by 31 December** | Handed in |
 | 6 | Scale and proof: about 100 machines on a server, hundreds of cuts, connections, other processors | Every run published, failures too |
 | 7 | Real servers on AWS: **first session done** ([results](../results/aws/README.md)). Still to do: one server really terminated, on video. A real spot notice needs another plan than our free one | On video. Final hand-in by 2 January, 23:59 CET |
 
 ## Main risks
 
-- **The guard may rarely be needed.** Where the network can save a whole server in its notice, `bozo rescue` alone is enough. We need a server where it is not, to show the difference fairly.
+- **The guard may rarely be needed.** Where the network can save a whole server in its notice, `bozo rescue` alone is enough. It decides on servers with much memory for their network.
 - **Hibernating may be all we need.** It was the fastest way in one run. If it stays so on bigger machines, bozo gets simpler: hibernate first, move only what must not pause.
 - **Lab against reality.** All lab servers share one host. Only step 7 shows a real network.
-- **Machines stop by themselves on EC2.** About 4 or 5 of 22 within minutes, without bozo. A demo there needs this solved or avoided.
+- **Machines stop by themselves on EC2.** 3 to 6 of 22 within minutes, without bozo. Keeping their threads on one CPU avoids it ([results](../results/ec2-stops/README.md)), so a demo there needs `lab/pin`.
 - **Waking needs room.** Without `put_away` Virtax wakes a machine only where up to twice its memory is free. bozo should say so before a notice comes.
 - **Processors.** A machine only goes on where the processor has the same features.

@@ -1,0 +1,8 @@
+gate: 22 machines on w0, each with 64 MiB of random memory
+5 {"name":"g22","id":"mch_01abbcacb4b70c896f4c","phase":"stopped","ended":null,"waiting":null}
+10 {"name":"g7","id":"mch_ad0babe54a20a87fcad9","phase":"stopped","ended":null,"waiting":null}
+10 {"name":"g11","id":"mch_241fb2c20cf0e63585de","phase":"stopped","ended":null,"waiting":null}
+15 {"name":"g5","id":"mch_344b18458e84d9342fc4","phase":"stopped","ended":null,"waiting":null}
+20 {"name":"g3","id":"mch_8c812086f4ccdde4a8ce","phase":"stopped","ended":null,"waiting":null}
+75 {"name":"g4","id":"mch_5013cc56a08bb327dc26","phase":"stopped","ended":null,"waiting":null}
+22

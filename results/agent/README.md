@@ -13,4 +13,8 @@ What slept was woken by the agent on `w1`. It knew of it by the label `bozo.wake
 
 ## Open: 29.3 of 30 seconds
 
+**Since then** 7 more runs, with the log read as it is written: 22 of 22 each time, empty after 17.8 to 21.9 s ([raw](2026-12-29-near-miss.jsonl)). It did not happen again, so its cause is still not known. Two things that could have done it are changed, from the 4th of those runs on: agents elsewhere no longer wake machines while the server is still saving others, and bozo notices when saving is slower than it was told.
+
+What we wrote at first:
+
 One rescue was over 0.7 s before the server went. bozo means to be done 3 s before. Nothing was lost, but by luck. Why it took so long is not known: the end of the agent's log was lost with the server. Rescues also took longer with the agent on the server itself (23.5 and 29.3 s) than when bozo ran outside it (12 to 16 s, on 0.1.25).

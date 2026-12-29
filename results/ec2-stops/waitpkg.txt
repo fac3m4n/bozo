@@ -1,0 +1,54 @@
+inactive
+## shown1: waitpkg
+gate: 22 machines on w0, each with 64 MiB of random memory
+10 {"name":"g1","id":"mch_3fb2016be4d8316a0d8e","phase":"stopped","ended":null,"waiting":null}
+10 {"name":"g17","id":"mch_f0eb393825608f647c3f","phase":"stopped","ended":null,"waiting":null}
+10 {"name":"g18","id":"mch_ff3ad1c27808d1f4e543","phase":"stopped","ended":null,"waiting":null}
+55 {"name":"g13","id":"mch_a25446c7ae68f275238b","phase":"stopped","ended":null,"waiting":null}
+55 {"name":"g15","id":"mch_8bd2550137d880688e79","phase":"stopped","ended":null,"waiting":null}
+17 of 22 still running
+faults in the kernel's log: 5
+inactive
+## hidden1: no waitpkg
+gate: 22 machines on w0, each with 64 MiB of random memory
+10 {"name":"g6","id":"mch_8cb76233ec43b080b3c1","phase":"stopped","ended":null,"waiting":null}
+10 {"name":"g5","id":"mch_1511828d848414404a5b","phase":"stopped","ended":null,"waiting":null}
+96 {"name":"g3","id":"mch_fc7b904b79f869ff9b68","phase":"stopped","ended":null,"waiting":null}
+19 of 22 still running
+faults in the kernel's log: 3
+inactive
+## hidden2: no waitpkg
+  machine: mch_6ef7d40b5a769828f032
+error: no such machine
+  machine: mch_cefc71ecdc29b8c4bc7f
+0 {"name":"g4","id":"mch_cefc71ecdc29b8c4bc7f","phase":"stopped","ended":null,"waiting":null}
+0 {"name":"g6","id":"mch_6ef7d40b5a769828f032","phase":"stopped","ended":null,"waiting":null}
+21 {"name":"g13","id":"mch_5560067401fede524bee","phase":"stopped","ended":null,"waiting":null}
+21 {"name":"g17","id":"mch_f5fd221be39c405fb27c","phase":"stopped","ended":null,"waiting":null}
+126 {"name":"g22","id":"mch_51ad61be210f9718eca3","phase":"stopped","ended":null,"waiting":null}
+17 of 22 still running
+faults in the kernel's log: 5
+inactive
+## hidden3: no waitpkg
+gate: 22 machines on w0, each with 64 MiB of random memory
+error: the machine cannot do this in the phase it is in
+  phase: stopped
+0 {"name":"g22","id":"mch_b246ee658d90466ba742","phase":"stopped","ended":null,"waiting":null}
+10 {"name":"g2","id":"mch_2a59b6abb981b5f3b317","phase":"stopped","ended":null,"waiting":null}
+10 {"name":"g20","id":"mch_4f4b0b50fb6a68b8d1ca","phase":"stopped","ended":null,"waiting":null}
+20 {"name":"g8","id":"mch_e65a5e057ea09780a962","phase":"stopped","ended":null,"waiting":null}
+20 {"name":"g18","id":"mch_f62d872564a2f699751d","phase":"stopped","ended":null,"waiting":null}
+50 {"name":"g13","id":"mch_a6877f16bf3d7fc3ec8a","phase":"stopped","ended":null,"waiting":null}
+16 of 22 still running
+faults in the kernel's log: 6
+inactive
+## shown2: waitpkg
+gate: 22 machines on w0, each with 64 MiB of random memory
+5 {"name":"g5","id":"mch_c1639c42268131ff5924","phase":"stopped","ended":null,"waiting":null}
+30 {"name":"g18","id":"mch_b1e5c1aa6a691a306dd5","phase":"stopped","ended":null,"waiting":null}
+35 {"name":"g11","id":"mch_609578dae4a037088459","phase":"stopped","ended":null,"waiting":null}
+35 {"name":"g12","id":"mch_5eff046c21a4c790e0d2","phase":"stopped","ended":null,"waiting":null}
+166 {"name":"g8","id":"mch_2869b1dfd8f82357aaeb","phase":"stopped","ended":null,"waiting":null}
+17 of 22 still running
+faults in the kernel's log: 5
+## done

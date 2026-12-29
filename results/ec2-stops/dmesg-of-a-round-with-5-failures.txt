@@ -1,0 +1,240 @@
+[   64.017548] kvm_intel: VMCS 00000000a5db0c88, last attempted VM-entry on CPU 1
+[   64.017583] kvm_intel: *** Guest State ***
+[   64.017590] kvm_intel: CR0: actual=0x0000000080050033, shadow=0x0000000080050033, gh_mask=fffffffffffefff7
+[   64.017605] kvm_intel: CR4: actual=0x0000000000772ef0, shadow=0x0000000000770ef0, gh_mask=fffffffffffef871
+[   64.017617] kvm_intel: CR3 = 0x0000000002749003
+[   64.017628] kvm_intel: PDPTR0 = 0x0000000000000000  PDPTR1 = 0x0000000000000000
+[   64.017641] kvm_intel: PDPTR2 = 0x0000000000000000  PDPTR3 = 0x0000000000000000
+[   64.017650] kvm_intel: RSP = 0x00007fff459974b0  RIP = 0x00007f8b1cdf9217
+[   64.017660] kvm_intel: RFLAGS=0x00000246         DR7 = 0x0000000000000400
+[   64.017674] kvm_intel: Sysenter RSP=fffffe7e0ae10000 CS:RIP=0010:ffffffff90a01db0
+[   64.017689] kvm_intel: CS:   sel=0x0033, attr=0x0a0fb, limit=0xffffffff, base=0x0000000000000000
+[   64.017707] kvm_intel: DS:   sel=0x0000, attr=0x1c000, limit=0xffffffff, base=0x0000000000000000
+[   64.017723] kvm_intel: SS:   sel=0x002b, attr=0x0c0f3, limit=0xffffffff, base=0x0000000000000000
+[   64.017739] kvm_intel: ES:   sel=0x0000, attr=0x1c000, limit=0xffffffff, base=0x0000000000000000
+[   64.017756] kvm_intel: FS:   sel=0x0000, attr=0x1c000, limit=0xffffffff, base=0x0000000000000000
+[   64.017772] kvm_intel: GS:   sel=0x0000, attr=0x1c000, limit=0xffffffff, base=0x0000000000000000
+[   64.017786] kvm_intel: GDTR:                           limit=0x0000007f, base=0xfffffe7e0ae0e000
+[   64.017802] kvm_intel: LDTR: sel=0x0000, attr=0x1c000, limit=0xffffffff, base=0x0000000000000000
+[   64.017815] kvm_intel: IDTR:                           limit=0x00000fff, base=0xfffffe0000000000
+[   64.017832] kvm_intel: TR:   sel=0x0040, attr=0x0008b, limit=0x00004087, base=0xfffffe7e0ae10000
+[   64.017843] kvm_intel: EFER= 0x0000000000000d01 (effective)
+[   64.017852] kvm_intel: PAT = 0x0407050600070106
+[   64.017863] kvm_intel: DebugCtl = 0x0000000000000000  DebugExceptions = 0x0000000000000000
+[   64.017874] kvm_intel: Interruptibility = 00000000  ActivityState = 00000000
+[   64.017883] kvm_intel: InterruptStatus = 0000
+[   64.017893] kvm_intel: *** Host State ***
+[   64.017903] kvm_intel: RIP = 0xffffffffc05b0600  RSP = 0xffffd3481a6e3b80
+[   64.017920] kvm_intel: CS=0010 SS=0018 DS=0000 ES=0000 FS=0000 GS=0000 TR=0040
+[   64.017932] kvm_intel: FSBase=000073b71ebf96c0 GSBase=ffff8dc124ef6000 TRBase=fffffe16f0dcf000
+[   64.017945] kvm_intel: GDTBase=fffffe16f0dcd000 IDTBase=fffffe0000000000
+[   64.017958] kvm_intel: CR0=0000000080050033 CR3=000000001e4ce002 CR4=0000000000772ef0
+[   64.018114] kvm_intel: Sysenter RSP=fffffe16f0dcf000 CS:RIP=0010:ffffffff85c019f0
+[   64.018248] kvm_intel: PAT = 0x0407050600070106
+[   64.019859] kvm_intel: *** Control State ***
+[   64.020003] kvm_intel: CPUBased=0xb5a06dfa SecondaryExec=0x061013fa TertiaryExec=0x0000000000000000
+[   64.020243] kvm_intel: PinBased=0x000000ff EntryControls=000053ff ExitControls=000befff
+[   64.021616] kvm_intel: ExceptionBitmap=00160042 PFECmask=00000000 PFECmatch=00000000
+[   64.021756] kvm_intel: VMEntry: intr_info=00000000 errcode=00000000 ilen=00000000
+[   64.021874] kvm_intel: VMExit: intr_info=00000000 errcode=00000000 ilen=00000002
+[   64.021990] kvm_intel:         reason=0000000a qualification=0000000000000000
+[   64.022105] kvm_intel: IDTVectoring: info=00000000 errcode=00000000
+[   64.022218] kvm_intel: TSC Offset = 0xffffffe8e3999032
+[   64.024071] kvm_intel: TSC Multiplier = 0x0001000000000000
+[   64.024209] kvm_intel: SVI|RVI = 00|00 TPR Threshold = 0x00
+[   64.025046] virt-APIC addr = 0x000000001f043000
+[   64.025051] kvm_intel: PostedIntrVec = 0xf2
+[   64.025178] kvm_intel: EPT pointer = 0x00000000220f705e
+[   64.025789] kvm_intel: Virtual processor ID = 0x0021
+[   64.063125] kvm_intel: VMCS 00000000dec12dad, last attempted VM-entry on CPU 1
+[   64.064674] kvm_intel: VMCS 000000008d7ba6e1, last attempted VM-entry on CPU 1
+[   64.064836] kvm_intel: *** Guest State ***
+[   64.064988] kvm_intel: CR0: actual=0x0000000080050033, shadow=0x0000000080050033, gh_mask=fffffffffffefff7
+[   64.068392] kvm_intel: *** Guest State ***
+[   64.068570] kvm_intel: CR0: actual=0x0000000080050033, shadow=0x0000000080050033, gh_mask=fffffffffffefff7
+[   64.068922] kvm_intel: CR4: actual=0x0000000000772ef0, shadow=0x0000000000770ef0, gh_mask=fffffffffffef871
+[   64.069269] kvm_intel: CR3 = 0x00000000023e6005
+[   64.073408] kvm_intel: CR4: actual=0x0000000000772ef0, shadow=0x0000000000770ef0, gh_mask=fffffffffffef871
+[   64.073775] kvm_intel: CR3 = 0x00000000023e7004
+[   64.073930] kvm_intel: PDPTR0 = 0x0000000000000000  PDPTR1 = 0x0000000000000000
+[   64.074118] kvm_intel: PDPTR2 = 0x0000000000000000  PDPTR3 = 0x0000000000000000
+[   64.074265] kvm_intel: RSP = 0xffffffff93403e88  RIP = 0xffffffff92997a0f
+[   64.078461] kvm_intel: RFLAGS=0x00000202         DR7 = 0x0000000000000400
+[   64.078620] kvm_intel: Sysenter RSP=fffffe0eab423000 CS:RIP=0010:ffffffff91401db0
+[   64.078796] kvm_intel: CS:   sel=0x0010, attr=0x0a09b, limit=0xffffffff, base=0x0000000000000000
+[   64.078940] kvm_intel: DS:   sel=0x0000, attr=0x1c000, limit=0xffffffff, base=0x0000000000000000
+[   64.079086] kvm_intel: SS:   sel=0x0018, attr=0x0c093, limit=0xffffffff, base=0x0000000000000000
+[   64.079223] kvm_intel: ES:   sel=0x0000, attr=0x1c000, limit=0xffffffff, base=0x0000000000000000
+[   64.080872] kvm_intel: FS:   sel=0x0000, attr=0x1c000, limit=0xffffffff, base=0x0000000000000000
+[   64.081020] kvm_intel: GS:   sel=0x0000, attr=0x1c000, limit=0xffffffff, base=0xffff8e71fb743000
+[   64.081144] kvm_intel: GDTR:                           limit=0x0000007f, base=0xfffffe0eab421000
+[   64.081271] kvm_intel: LDTR: sel=0x0000, attr=0x1c000, limit=0xffffffff, base=0x0000000000000000
+[   64.081767] kvm_intel: IDTR:                           limit=0x00000fff, base=0xfffffe0000000000
+[   64.081904] kvm_intel: TR:   sel=0x0040, attr=0x0008b, limit=0x00004087, base=0xfffffe0eab423000
+[   64.082025] kvm_intel: EFER= 0x0000000000000d01 (effective)
+[   64.082142] kvm_intel: PAT = 0x0407050600070106
+[   64.082259] kvm_intel: DebugCtl = 0x0000000000000000  DebugExceptions = 0x0000000000000000
+[   64.082797] kvm_intel: Interruptibility = 00000000  ActivityState = 00000000
+[   64.082949] kvm_intel: InterruptStatus = 00ec
+[   64.083106] kvm_intel: *** Host State ***
+[   64.083229] kvm_intel: RIP = 0xffffffffc05b0600  RSP = 0xffffd3481a703810
+[   64.084048] kvm_intel: CS=0010 SS=0018 DS=0000 ES=0000 FS=0000 GS=0000 TR=0040
+[   64.084181] kvm_intel: FSBase=000078883adfe6c0 GSBase=ffff8dc124ef6000 TRBase=fffffe4c7fa69000
+[   64.084590] kvm_intel: GDTBase=fffffe4c7fa67000 IDTBase=fffffe0000000000
+[   64.084727] kvm_intel: CR0=0000000080050033 CR3=00000001f3d5b002 CR4=0000000000772ef0
+[   64.084858] kvm_intel: Sysenter RSP=fffffe4c7fa69000 CS:RIP=0010:ffffffff85c019f0
+[   64.084980] kvm_intel: PAT = 0x0407050600070106
+[   64.085104] kvm_intel: *** Control State ***
+[   64.085219] kvm_intel: CPUBased=0xb5a06dfa SecondaryExec=0x061013fa TertiaryExec=0x0000000000000000
+[   64.087292] kvm_intel: PinBased=0x000000ff EntryControls=000053ff ExitControls=000befff
+[   64.087450] kvm_intel: ExceptionBitmap=00160042 PFECmask=00000000 PFECmatch=00000000
+[   64.087622] kvm_intel: VMEntry: intr_info=00000000 errcode=00000000 ilen=00000000
+[   64.087743] kvm_intel: VMExit: intr_info=00000000 errcode=00000000 ilen=00000001
+[   64.087864] kvm_intel:         reason=0000000c qualification=0000000000000000
+[   64.087985] kvm_intel: IDTVectoring: info=00000000 errcode=00000000
+[   64.088104] kvm_intel: TSC Offset = 0xffffffe8e22f4522
+[   64.088227] kvm_intel: TSC Multiplier = 0x0001000000000000
+[   64.091461] kvm_intel: SVI|RVI = 00|ec TPR Threshold = 0x00
+[   64.091600] virt-APIC addr = 0x000000001f391000
+[   64.091604] kvm_intel: PostedIntrVec = 0xf2
+[   64.091736] kvm_intel: EPT pointer = 0x000000002384305e
+[   64.091850] kvm_intel: Virtual processor ID = 0x0025
+[   64.112138] kvm_intel: PDPTR0 = 0x0000000000000000  PDPTR1 = 0x0000000000000000
+[   64.112735] kvm_intel: PDPTR2 = 0x0000000000000000  PDPTR3 = 0x0000000000000000
+[   64.112869] kvm_intel: RSP = 0xffffffffb6603e88  RIP = 0xffffffffb5b97a0f
+[   64.112989] kvm_intel: RFLAGS=0x00000206         DR7 = 0x0000000000000400
+[   64.113111] kvm_intel: Sysenter RSP=fffffe799fc81000 CS:RIP=0010:ffffffffb4601db0
+[   64.113230] kvm_intel: CS:   sel=0x0010, attr=0x0a09b, limit=0xffffffff, base=0x0000000000000000
+[   64.113701] kvm_intel: DS:   sel=0x0000, attr=0x1c000, limit=0xffffffff, base=0x0000000000000000
+[   64.113835] kvm_intel: SS:   sel=0x0018, attr=0x0c093, limit=0xffffffff, base=0x0000000000000000
+[   64.113956] kvm_intel: ES:   sel=0x0000, attr=0x1c000, limit=0xffffffff, base=0x0000000000000000
+[   64.114068] kvm_intel: FS:   sel=0x0000, attr=0x1c000, limit=0xffffffff, base=0x0000000000000000
+[   64.114180] kvm_intel: GS:   sel=0x0000, attr=0x1c000, limit=0xffffffff, base=0xffff89ca18543000
+[   64.114536] kvm_intel: GDTR:                           limit=0x0000007f, base=0xfffffe799fc7f000
+[   64.114658] kvm_intel: LDTR: sel=0x0000, attr=0x1c000, limit=0xffffffff, base=0x0000000000000000
+[   64.114804] kvm_intel: IDTR:                           limit=0x00000fff, base=0xfffffe0000000000
+[   64.114917] kvm_intel: TR:   sel=0x0040, attr=0x0008b, limit=0x00004087, base=0xfffffe799fc81000
+[   64.115023] kvm_intel: EFER= 0x0000000000000d01 (effective)
+[   64.115128] kvm_intel: PAT = 0x0407050600070106
+[   64.115234] kvm_intel: DebugCtl = 0x0000000000000000  DebugExceptions = 0x0000000000000000
+[   64.115670] kvm_intel: Interruptibility = 00000000  ActivityState = 00000000
+[   64.115792] kvm_intel: InterruptStatus = 00ec
+[   64.115906] kvm_intel: *** Host State ***
+[   64.116018] kvm_intel: RIP = 0xffffffffc05b0600  RSP = 0xffffd348192fba30
+[   64.116137] kvm_intel: CS=0010 SS=0018 DS=0000 ES=0000 FS=0000 GS=0000 TR=0040
+[   64.116250] kvm_intel: FSBase=0000792e079fc6c0 GSBase=ffff8dc124ef6000 TRBase=fffffe16f0dcf000
+[   64.116644] kvm_intel: GDTBase=fffffe16f0dcd000 IDTBase=fffffe0000000000
+[   64.116768] kvm_intel: CR0=0000000080050033 CR3=0000000116cda004 CR4=0000000000772ef0
+[   64.116882] kvm_intel: Sysenter RSP=fffffe16f0dcf000 CS:RIP=0010:ffffffff85c019f0
+[   64.116991] kvm_intel: PAT = 0x0407050600070106
+[   64.117098] kvm_intel: *** Control State ***
+[   64.117204] kvm_intel: CPUBased=0xb5a06dfa SecondaryExec=0x061013fa TertiaryExec=0x0000000000000000
+[   64.117711] kvm_intel: PinBased=0x000000ff EntryControls=000053ff ExitControls=000befff
+[   64.117840] kvm_intel: ExceptionBitmap=00160042 PFECmask=00000000 PFECmatch=00000000
+[   64.117957] kvm_intel: VMEntry: intr_info=00000000 errcode=00000000 ilen=00000000
+[   64.118073] kvm_intel: VMExit: intr_info=00000000 errcode=00000000 ilen=00000001
+[   64.118188] kvm_intel:         reason=0000000c qualification=0000000000000000
+[   64.118570] kvm_intel: IDTVectoring: info=00000000 errcode=00000000
+[   64.118692] kvm_intel: TSC Offset = 0xfffffff2d072fb14
+[   64.118806] kvm_intel: TSC Multiplier = 0x0001000000000000
+[   64.118913] kvm_intel: SVI|RVI = 00|ec TPR Threshold = 0x00
+[   64.119027] virt-APIC addr = 0x000000016dc60000
+[   64.119030] kvm_intel: PostedIntrVec = 0xf2
+[   64.119141] kvm_intel: EPT pointer = 0x00000001c521705e
+[   64.119248] kvm_intel: Virtual processor ID = 0x0001
+[  110.093837] kvm_intel: VMCS 00000000fcadfdb3, last attempted VM-entry on CPU 1
+[  110.094039] kvm_intel: *** Guest State ***
+[  110.094624] kvm_intel: CR0: actual=0x0000000080050033, shadow=0x0000000080050033, gh_mask=fffffffffffefff7
+[  110.094934] kvm_intel: CR4: actual=0x0000000000772ef0, shadow=0x0000000000770ef0, gh_mask=fffffffffffef871
+[  110.095532] kvm_intel: VMCS 00000000abaa55b8, last attempted VM-entry on CPU 1
+[  110.095670] kvm_intel: *** Guest State ***
+[  110.095797] kvm_intel: CR0: actual=0x0000000080050033, shadow=0x0000000080050033, gh_mask=fffffffffffefff7
+[  110.096052] kvm_intel: CR4: actual=0x0000000000772ef0, shadow=0x0000000000770ef0, gh_mask=fffffffffffef871
+[  110.096613] kvm_intel: CR3 = 0x0000000002707003
+[  110.096755] kvm_intel: PDPTR0 = 0x0000000000000000  PDPTR1 = 0x0000000000000000
+[  110.096895] kvm_intel: PDPTR2 = 0x0000000000000000  PDPTR3 = 0x0000000000000000
+[  110.097029] kvm_intel: RSP = 0xffffffff98c03db8  RIP = 0xffffffff98197f65
+[  110.097380] kvm_intel: RFLAGS=0x00000046         DR7 = 0x0000000000000400
+[  110.097523] kvm_intel: Sysenter RSP=fffffe0e2467d000 CS:RIP=0010:ffffffff96c01db0
+[  110.097662] kvm_intel: CS:   sel=0x0010, attr=0x0a09b, limit=0xffffffff, base=0x0000000000000000
+[  110.097810] kvm_intel: DS:   sel=0x0000, attr=0x1c000, limit=0xffffffff, base=0x0000000000000000
+[  110.097949] kvm_intel: SS:   sel=0x0018, attr=0x0c093, limit=0xffffffff, base=0x0000000000000000
+[  110.098076] kvm_intel: ES:   sel=0x0000, attr=0x1c000, limit=0xffffffff, base=0x0000000000000000
+[  110.098406] kvm_intel: CR3 = 0x0000000002778005
+[  110.098540] kvm_intel: PDPTR0 = 0x0000000000000000  PDPTR1 = 0x0000000000000000
+[  110.098666] kvm_intel: PDPTR2 = 0x0000000000000000  PDPTR3 = 0x0000000000000000
+[  110.098783] kvm_intel: RSP = 0xffffffffb0803e88  RIP = 0xffffffffafd97a0f
+[  110.098897] kvm_intel: RFLAGS=0x00000206         DR7 = 0x0000000000000400
+[  110.099016] kvm_intel: Sysenter RSP=fffffe08c4e1b000 CS:RIP=0010:ffffffffae801db0
+[  110.099324] kvm_intel: CS:   sel=0x0010, attr=0x0a09b, limit=0xffffffff, base=0x0000000000000000
+[  110.099464] kvm_intel: DS:   sel=0x0000, attr=0x1c000, limit=0xffffffff, base=0x0000000000000000
+[  110.099590] kvm_intel: SS:   sel=0x0018, attr=0x0c093, limit=0xffffffff, base=0x0000000000000000
+[  110.099716] kvm_intel: ES:   sel=0x0000, attr=0x1c000, limit=0xffffffff, base=0x0000000000000000
+[  110.099835] kvm_intel: FS:   sel=0x0000, attr=0x1c000, limit=0xffffffff, base=0x0000000000000000
+[  110.099962] kvm_intel: GS:   sel=0x0000, attr=0x1c000, limit=0xffffffff, base=0xffff8dd91e343000
+[  110.100098] kvm_intel: GDTR:                           limit=0x0000007f, base=0xfffffe08c4e19000
+[  110.100427] kvm_intel: FS:   sel=0x0000, attr=0x1c000, limit=0xffffffff, base=0x0000000000000000
+[  110.100552] kvm_intel: GS:   sel=0x0000, attr=0x1c000, limit=0xffffffff, base=0xffff888635f43000
+[  110.100663] kvm_intel: GDTR:                           limit=0x0000007f, base=0xfffffe0e2467b000
+[  110.100776] kvm_intel: LDTR: sel=0x0000, attr=0x1c000, limit=0xffffffff, base=0x0000000000000000
+[  110.100890] kvm_intel: IDTR:                           limit=0x00000fff, base=0xfffffe0000000000
+[  110.101000] kvm_intel: TR:   sel=0x0040, attr=0x0008b, limit=0x00004087, base=0xfffffe0e2467d000
+[  110.101103] kvm_intel: EFER= 0x0000000000000d01 (effective)
+[  110.101422] kvm_intel: PAT = 0x0407050600070106
+[  110.101543] kvm_intel: DebugCtl = 0x0000000000000000  DebugExceptions = 0x0000000000000000
+[  110.101650] kvm_intel: Interruptibility = 00000000  ActivityState = 00000000
+[  110.101750] kvm_intel: InterruptStatus = ec00
+[  110.101867] kvm_intel: *** Host State ***
+[  110.101963] kvm_intel: RIP = 0xffffffffc05b0600  RSP = 0xffffd3481a17b880
+[  110.102064] kvm_intel: CS=0010 SS=0018 DS=0000 ES=0000 FS=0000 GS=0000 TR=0040
+[  110.102369] kvm_intel: LDTR: sel=0x0000, attr=0x1c000, limit=0xffffffff, base=0x0000000000000000
+[  110.102478] kvm_intel: IDTR:                           limit=0x00000fff, base=0xfffffe0000000000
+[  110.102582] kvm_intel: TR:   sel=0x0040, attr=0x0008b, limit=0x00004087, base=0xfffffe08c4e1b000
+[  110.102679] kvm_intel: EFER= 0x0000000000000d01 (effective)
+[  110.102778] kvm_intel: PAT = 0x0407050600070106
+[  110.102873] kvm_intel: DebugCtl = 0x0000000000000000  DebugExceptions = 0x0000000000000000
+[  110.102973] kvm_intel: Interruptibility = 00000000  ActivityState = 00000000
+[  110.103073] kvm_intel: InterruptStatus = 00ec
+[  110.103418] kvm_intel: FSBase=0000747182fff6c0 GSBase=ffff8dc124ef6000 TRBase=fffffe16f0dcf000
+[  110.103536] kvm_intel: GDTBase=fffffe16f0dcd000 IDTBase=fffffe0000000000
+[  110.103645] kvm_intel: CR0=0000000080050033 CR3=00000001c0c3e004 CR4=0000000000772ef0
+[  110.103752] kvm_intel: Sysenter RSP=fffffe16f0dcf000 CS:RIP=0010:ffffffff85c019f0
+[  110.103855] kvm_intel: PAT = 0x0407050600070106
+[  110.103960] kvm_intel: *** Control State ***
+[  110.104060] kvm_intel: CPUBased=0xb5a06dfa SecondaryExec=0x061013fa TertiaryExec=0x0000000000000000
+[  110.104485] kvm_intel: *** Host State ***
+[  110.104605] kvm_intel: RIP = 0xffffffffc05b0600  RSP = 0xffffd3481a1a3b30
+[  110.104744] kvm_intel: CS=0010 SS=0018 DS=0000 ES=0000 FS=0000 GS=0000 TR=0040
+[  110.104860] kvm_intel: FSBase=0000709e911f96c0 GSBase=ffff8dc124ef6000 TRBase=fffffe16f0dcf000
+[  110.104978] kvm_intel: GDTBase=fffffe16f0dcd000 IDTBase=fffffe0000000000
+[  110.105102] kvm_intel: CR0=0000000080050033 CR3=00000001c06d3001 CR4=0000000000772ef0
+[  110.105435] kvm_intel: Sysenter RSP=fffffe16f0dcf000 CS:RIP=0010:ffffffff85c019f0
+[  110.105565] kvm_intel: PAT = 0x0407050600070106
+[  110.105688] kvm_intel: *** Control State ***
+[  110.105806] kvm_intel: CPUBased=0xb5a06dfa SecondaryExec=0x061013fa TertiaryExec=0x0000000000000000
+[  110.106040] kvm_intel: PinBased=0x000000ff EntryControls=000053ff ExitControls=000befff
+[  110.106347] kvm_intel: PinBased=0x000000ff EntryControls=000053ff ExitControls=000befff
+[  110.106479] kvm_intel: ExceptionBitmap=00160042 PFECmask=00000000 PFECmatch=00000000
+[  110.106601] kvm_intel: VMEntry: intr_info=00000000 errcode=00000000 ilen=00000000
+[  110.106722] kvm_intel: VMExit: intr_info=800000fb errcode=00000000 ilen=00000008
+[  110.106856] kvm_intel:         reason=00000001 qualification=0000000000000000
+[  110.106975] kvm_intel: IDTVectoring: info=00000000 errcode=00000000
+[  110.107103] kvm_intel: TSC Offset = 0xffffffebbf884fb8
+[  110.107502] kvm_intel: ExceptionBitmap=00160042 PFECmask=00000000 PFECmatch=00000000
+[  110.107644] kvm_intel: VMEntry: intr_info=00000000 errcode=00000000 ilen=00000000
+[  110.107812] kvm_intel: VMExit: intr_info=00000000 errcode=00000000 ilen=00000001
+[  110.107940] kvm_intel:         reason=0000000c qualification=0000000000000000
+[  110.108068] kvm_intel: IDTVectoring: info=00000000 errcode=00000000
+[  110.108414] kvm_intel: TSC Multiplier = 0x0001000000000000
+[  110.108550] kvm_intel: SVI|RVI = ec|00 TPR Threshold = 0x00
+[  110.108681] virt-APIC addr = 0x00000001f0a55000
+[  110.108685] kvm_intel: PostedIntrVec = 0xf2
+[  110.108810] kvm_intel: EPT pointer = 0x00000001f402c05e
+[  110.108932] kvm_intel: Virtual processor ID = 0x001c
+[  110.109225] kvm_intel: TSC Offset = 0xffffffebbfbc4c30
+[  110.109349] kvm_intel: TSC Multiplier = 0x0001000000000000
+[  110.109462] kvm_intel: SVI|RVI = 00|ec TPR Threshold = 0x00
+[  110.109574] virt-APIC addr = 0x00000001f093d000
+[  110.109577] kvm_intel: PostedIntrVec = 0xf2
+[  110.109686] kvm_intel: EPT pointer = 0x00000001f3d9e05e
+[  110.109796] kvm_intel: Virtual processor ID = 0x0019

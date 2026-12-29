@@ -1,0 +1,16 @@
+inactive
+active
+# only virtax-cpu 1
+gate: 22 machines on w0, each with 64 MiB of random memory
+22 of 22 still running
+     11 virtax-cpu 0
+     11 virtax-cpu 1
+      2 virtax-vmm 0
+     22 virtax-vmm 0-1
+# only virtax-cpu 2
+gate: 22 machines on w0, each with 64 MiB of random memory
+22 of 22 still running
+     11 virtax-cpu 0
+     11 virtax-cpu 1
+     24 virtax-vmm 0-1
+# done
