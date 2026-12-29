@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "virtax-docs": {
+      "url": "https://docs.virtax.dev/mcp"
+    },
+    "boxd-docs": {
+      "url": "https://docs.boxd.sh/mcp"
+    }
+  }
+}

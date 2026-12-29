@@ -1,0 +1,52 @@
+#!/bin/sh
+# Turns ECC skills on and off for this workspace, from the pinned clone in .local/src/ecc.
+#   scripts/ecc search WORD   scripts/ecc add NAME...   scripts/ecc remove NAME...   scripts/ecc list
+set -eu
+root=$(git rev-parse --show-toplevel)
+from="$root/.local/src/ecc/skills"
+to="$root/.cursor/skills"
+pin=b5aa19e15c8fd370319ea22f8d1104d42aa0af34
+
+if [ ! -d "$from" ]; then
+    git clone -q https://github.com/affaan-m/ecc.git "$root/.local/src/ecc"
+    git -C "$root/.local/src/ecc" checkout -q "$pin"
+fi
+
+command=${1:-list}
+[ $# -eq 0 ] || shift
+case "$command" in
+    search)
+        grep -ril -- "${1:?a word to search for}" "$from"/*/SKILL.md | while read -r file; do
+            printf '%s: %s\n' "$(basename "$(dirname "$file")")" \
+                "$(sed -n 's/^description: *//p' "$file" | cut -c1-140)"
+        done
+        ;;
+    add)
+        for name in "$@"; do
+            case "$name" in */* | .*) echo "not a skill name: $name" >&2; exit 1 ;; esac
+            [ -f "$from/$name/SKILL.md" ] || { echo "ECC has no skill $name" >&2; exit 1; }
+            if [ -e "$to/$name" ] && [ ! -e "$to/$name/.ecc" ]; then
+                echo "$name is a skill of this workspace's own: not replaced" >&2
+                exit 1
+            fi
+            rm -rf "${to:?}/$name"
+            cp -R "$from/$name" "$to/$name"
+            echo "$pin" > "$to/$name/.ecc"
+            echo "added $name"
+        done
+        ;;
+    remove)
+        for name in "$@"; do
+            case "$name" in */* | .*) echo "not a skill name: $name" >&2; exit 1 ;; esac
+            [ -e "$to/$name/.ecc" ] || { echo "$name is not an ECC skill here" >&2; exit 1; }
+            rm -rf "${to:?}/$name"
+            echo "removed $name"
+        done
+        ;;
+    list)
+        for mark in "$to"/*/.ecc; do
+            [ -e "$mark" ] && basename "$(dirname "$mark")"
+        done
+        ;;
+    *) sed -n '2,3p' "$0" >&2; exit 2 ;;
+esac
