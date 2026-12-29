@@ -1,0 +1,33 @@
+#!/bin/bash
+# lab/hurt [SECONDS]: what does the guard cost a machine that never rests?
+#
+# On w0, whose network is slow (SLOW, 400mbit): three machines at rest with 700 MiB each, and a busy one of 2.5 GiB whose
+# two programs each want to write 200 MiB/s to 512 MiB of their memory. No notice comes. For SECONDS (600) the busy
+# programs say once a second what they reached. One JSON line: that, minute by minute, and how often the guard saved
+# the busy machine. The agent on w0 has to run already (lab/agents up).
+set -uo pipefail
+here=$(cd "$(dirname "$0")" && pwd); export PATH=$here:$PATH; eval "$("$here/cluster" env)"
+seconds=${1:-600}
+NODES="w0=10.77.0.20"; [[ ! -f $HOME/lab/nodes ]] || . "$HOME/lab/nodes"; w0=$(tr ' ' '\n' <<< "$NODES" | sed -n 's/^w0=//p')
+machines() { vx --json machine list | jq -r "$1"; }
+clean() { for _ in 1 2 3 4; do for id in $(machines ".machines[].id"); do { vx machine stop "$id" --force --wait; vx machine remove "$id" --disks all; } > /dev/null 2>&1 & done; wait; [[ -n $(machines ".machines[].id") ]] || return 0; sleep 3; done; echo "hurt: some machines are still there" >&2; exit 1; }
+vx node undrain w0 > /dev/null 2>&1; vx node include w0 > /dev/null 2>&1; clean
+base=$(vx --json disk list | jq -r '.disks[]|select(.name=="gate-base").id' | head -1); net=$(vx --json network list | jq -r '.networks[]|select(.name=="gate").id' | head -1)
+"$here/lab" net w0 "${SLOW:-400mbit}"
+since=$(ssh "$w0" date +%s)
+make() { vx --json machine create "$(vx --json disk copy "$base" --name "$1" | jq -r .id)" --name "$1" --label owner=hurt --memory "$2" --cpus "$3" --on w0 --net "eth0=$net" --wait -- sh -c "$4" 2> /dev/null | jq -r .id; }
+for n in 1 2 3; do make "rest$n" 1000M 1 'mount -o remount,size=95% /dev/shm; dd if=/dev/urandom of=/dev/shm/b bs=1M count=700 2> /dev/null; sleep 1000000' > /dev/null; done
+busy=$(make busy 2560M 2 'while [ ! -e /go ]; do sleep 0.1; done; /dirty 1024 512 200 & /dirty 1024 512 200 & sleep 1000000')
+[[ $(machines "[.machines[]|select(.on == \"w0\" and .phase == \"running\")]|length") == 4 ]] || { echo "hurt: not every machine runs" >&2; exit 1; }
+vx machine fs write "$busy" /dirty < "$here/dirty" > /dev/null; vx machine exec "$busy" -- sh -c "chmod +x /dirty; touch /go"
+begun=$(date +%s); : > /tmp/hurt.log
+while (( $(date +%s) - begun < seconds )); do sleep 10; vx machine logs "$busy" 2> /dev/null >> /tmp/hurt.log; done
+said=$(ssh "$w0" "sudo journalctl -u bozo-agent --since @$since -o cat --no-pager")
+# A log may be cut and read twice: each program's second counts once, by the most it was seen to reach.
+grep -E '^[0-9]+ mib=' /tmp/hurt.log | sort -u | awk '{ split($2, m, "="); minute = int($1 / 60); sum[minute] += m[2]; n[minute]++; if ($0 !~ /bad=0$/) bad++ }
+    END { for (i = 0; i in n; i++) printf "%s%d", i ? "," : "[", sum[i] / n[i]; printf "] %d\n", bad }' > /tmp/hurt.sum
+read -r minutes bad < /tmp/hurt.sum
+jq -nc --argjson minutes "$minutes" --argjson bad "$bad" --argjson points "$(grep -c "of $busy ahead" <<< "$said")" --argjson others "$(grep ' ahead' <<< "$said" | grep -vc "$busy")" \
+    --argjson warned "$(grep -c 'NOT SAFE' <<< "$said")" --arg slow "${SLOW:-400mbit}" --arg bozo "$(ssh "$w0" "sha256sum /usr/local/bin/bozo" | cut -c1-12)" \
+    '{seconds: '"$seconds"', slow: $slow, bozo: $bozo, mib_s_of_one_program_by_minute: $minutes, points_of_busy: $points, points_of_others: $others, said_not_safe: $warned, wrong_pages: $bad}'
+clean; "$here/lab" net w0 none
