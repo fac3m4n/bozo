@@ -19,7 +19,22 @@
 
 - One run without the guard is left out: the notice came while the machines were still filling their memory. The test now waits until all of them count.
 - **With a busy machine of 2.5 GiB beside three of 1,000 MiB, 4 of 4 survived, and that was partly luck.** 40 s before the notice the guard had said `NOT SAFE: 1446 MiB are unsaved, a notice leaves time for 732`. It was right. A point of the busy machine was then under way when the notice came, and had already sent a part. The 276 MiB in the raw line leave that point out.
-- **A guard is not free for a machine that never rests.** It may take a point of it every minute, and right after a point each page it writes costs about 0.5 ms in this lab: a program made to write 200 MiB/s reached 8. bozo should leave such a machine alone and only say that it is not safe.
+
+## What it costs a machine that never rests
+
+`lab/hurt`: three machines at rest and one of 2.5 GiB, on the same slow server. Two programs in the big one each want to write 200 MiB/s to 512 MiB of their memory. No notice comes. This is what one program reached, minute by minute, once both had begun:
+
+| Guard | MiB/s in each minute | Points of the busy machine |
+|---|---|---|
+| None | 200 all the time | 0 |
+| The first version | 9, 23, 15, 12, 14, 18, 12 | 8 |
+| As it is now | 9, 92, 200, 200, 200, 200, 200, 200, 200, 190, 23 | 1, and a second one begun after 10 minutes |
+
+One run of each, virtax 0.1.26, 29 December 2026 ([raw](2026-12-29-cost.jsonl)). No page was wrong. The first version gave fewer minutes, because its programs were too slow to report each second.
+
+**Why.** After a point, each page costs its machine once when it is first written again. The first version looked after 20 s how much had come back. This machine was so slowed by then that little had, so the next point looked worthwhile, and that slowed it again. Now the guard asks whether a point would last 10 minutes at the pace seen so far. One that does not is repeated after 10 minutes, then 20, then 40, up to 4 hours. Meanwhile it says `NOT SAFE`.
+
+**What is left of it.** One or two slow minutes at each try. A server whose machines never rest is not made safe by this, only told of.
 
 ## Not tested
 

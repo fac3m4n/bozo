@@ -92,7 +92,7 @@ CUT=empty lab/gate bozo 30   # killed the moment bozo says "empty"
 
 - **Save a server that dies without notice.** That needs copies made all the time.
 - **Beat physics.** What cannot be saved within the notice is lost, and bozo says which machines those are.
-- **Keep a server safe whose machines never rest.** It says `NOT SAFE`, and today its guard may still slow such a machine by trying ([details](results/guard/README.md)).
+- **Keep a server safe whose machines never rest.** It says `NOT SAFE`, and tries again ever more rarely, as each try slows such a machine for a minute or two ([details](results/guard/README.md)).
 - **Know for certain which machine is busy** when it decides about a live move. It goes by processor time, which says little about writing to memory.
 - **Run on a real spot notice, so far.** The notice in our tests has EC2's form, but we send it ourselves. Our AWS plan does not allow spot servers.
 - **Fix EC2.** With nested virtualization on Intel, Virtax machines there can stop by themselves, with or without bozo ([issue 3000](https://github.com/boxd-sh/virtax/issues/3000)). [lab/pin](lab/pin) stopped that in our tests ([numbers](results/ec2-stops/README.md)).
