@@ -2,6 +2,7 @@
 # lab/rounds [ROUNDS] [SEED]: kills w0 again and again, each time in other circumstances, and counts what is lost.
 #
 # What a round is follows from SEED and its number alone, so that it can be done again: lab/rounds 1 SEED FIRST.
+# It ends early when the disk is nearly full, or once there is a file ~/lab/rounds/stop.
 # DRY=1 only says what the rounds would be.
 # One JSON line a round goes to ~/lab/rounds/SEED.jsonl. The logs of a round that did not save every machine are kept
 # beside it. A round whose test itself failed is written down as such, and is neither a success nor a loss.
@@ -24,6 +25,9 @@ for round in $(seq "$first" $((first + rounds - 1))); do
     begun=$(date +%s)
     echo "rounds: $round: $count machines of $ballast MiB, $notice s${FULL:+, full}${SLEEP:+, sleep}${BUSY:+, busy}${NET:+, $NET}${CUT:+, cut when empty}" >&2
     [[ -z ${DRY:-} ]] || continue
+    free=$(df --output=avail -BM "$HOME" | tail -1 | tr -dc 0-9)
+    (( free > 8000 )) || { echo "rounds: only $free MiB of disk are left: stopped before round $round" >&2; break; }
+    [[ ! -e $out/stop ]] || { rm "$out/stop"; echo "rounds: told to stop before round $round" >&2; break; }
     line=$("$here/gate" agent "$notice" "$count" "$ballast" 2> "$out/log")
     if ! jq -e .survived <<< "$line" > /dev/null 2>&1; then
         line=$(jq -nc --arg why "$(grep '^gate:' "$out/log" | tail -1)" '{no_result: $why}')
@@ -32,7 +36,7 @@ for round in $(seq "$first" $((first + rounds - 1))); do
         cp "$out/log" "$out/$seed-$round.log"
         notes=$(sed -n 's/.*second by second: \(.*\)\/left$/\1/p' "$out/log"); [[ -z $notes ]] || cp -r "$notes" "$out/$seed-$round.notes"
     fi
-    jq -c --argjson seed "$seed" --argjson round "$round" --argjson took "$(( $(date +%s) - begun ))" '{seed: $seed, round: $round, took_s: $took} + .' <<< "$line" >> "$out/$seed.jsonl"
+    jq -c --argjson seed "$seed" --argjson round "$round" --argjson took "$(( $(date +%s) - begun ))" --argjson free "$free" '{seed: $seed, round: $round, took_s: $took, disk_free_mib: $free} + .' <<< "$line" >> "$out/$seed.jsonl"
     rm -rf /tmp/gate.*
 done
 [[ -z ${DRY:-} ]] || exit 0
