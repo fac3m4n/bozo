@@ -28,9 +28,9 @@ for round in $(seq "$first" $((first + rounds - 1))); do
     free=$(df --output=avail -BM "$HOME" | tail -1 | tr -dc 0-9)
     (( free > 8000 )) || { echo "rounds: only $free MiB of disk are left: stopped before round $round" >&2; break; }
     [[ ! -e $out/stop ]] || { rm "$out/stop"; echo "rounds: told to stop before round $round" >&2; break; }
-    line=$("$here/gate" agent "$notice" "$count" "$ballast" 2> "$out/log")
+    line=$(timeout -k 20 1500 "$here/gate" agent "$notice" "$count" "$ballast" 2> "$out/log")
     if ! jq -e .survived <<< "$line" > /dev/null 2>&1; then
-        line=$(jq -nc --arg why "$(grep '^gate:' "$out/log" | tail -1)" '{no_result: $why}')
+        line=$(jq -nc --arg why "$(grep '^gate:' "$out/log" | tail -1)$( (( $(date +%s) - begun < 1500 )) || echo ', and then nothing for too long')" '{no_result: $why}')
         cp "$out/log" "$out/$seed-$round.log"
     elif jq -e '.survived < .machines' <<< "$line" > /dev/null; then
         cp "$out/log" "$out/$seed-$round.log"
