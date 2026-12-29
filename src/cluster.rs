@@ -37,7 +37,7 @@ impl Subject {
     /// Whether it writes so little that a move of it is sure to end. A move sends again what is written meanwhile,
     /// and a machine at rest cannot write much. One that does not say how it is doing is taken for a busy one.
     pub fn calm(&self) -> bool {
-        self.load.is_some_and(|load| load.processors < 0.05)
+        self.load.is_some_and(|load| load.processors < 0.02)
     }
 }
 
@@ -49,6 +49,8 @@ pub enum Did {
     NoRoom,
     /// It is where it was, and may be tried again.
     Not(String),
+    /// It is stopped or removed: there is no memory left to rescue, and nothing to try again.
+    Gone,
 }
 
 /// Where a machine is, once all is over.

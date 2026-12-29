@@ -90,6 +90,10 @@ impl Fake {
         Instant::now() < state.gone
     }
 
+    fn stopped(&self, id: &str) -> bool {
+        matches!(self.0.lock().unwrap().machines[id].1, Whereabouts::Lost(_))
+    }
+
     fn put(&self, id: &str, at: Whereabouts) {
         self.0.lock().unwrap().machines.get_mut(id).unwrap().1 = at;
     }
@@ -116,6 +120,9 @@ impl Cluster for Fake {
     }
 
     async fn move_away(&self, id: &str) -> Did {
+        if self.stopped(id) {
+            return Did::Gone;
+        }
         let memory = self.memory(id);
         let stuck = {
             let mut state = self.0.lock().unwrap();
@@ -135,6 +142,9 @@ impl Cluster for Fake {
     }
 
     async fn sleep(&self, id: &str) -> Did {
+        if self.stopped(id) {
+            return Did::Gone;
+        }
         let fails = {
             let mut state = self.0.lock().unwrap();
             let fails = state.sleep_fails > 0;
@@ -297,4 +307,20 @@ async fn nothing_is_lost_over_many_sizes_that_fit() {
             "round {round}: {memory:?} in {notice} s with room {room}: {report:?}"
         );
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn machines_that_stop_meanwhile_hold_up_no_other() {
+    let fake = Fake::new(&[256; 22], 40);
+    let dying = fake.clone();
+    tokio::spawn(async move {
+        sleep(Duration::from_millis(1500)).await;
+        for id in ["m010", "m012", "m019"] {
+            dying.put(id, Whereabouts::Lost("stopped".into()));
+        }
+    });
+    let report = run(&fake, 40).await;
+    assert_eq!(report.stopped, ["m010", "m012", "m019"], "{report:?}");
+    assert_eq!((report.moved, report.lost.len()), (19, 0), "{report:?}");
+    assert!(report.empty_after_s.is_some_and(|after| after < 25.0), "{report:?}");
 }

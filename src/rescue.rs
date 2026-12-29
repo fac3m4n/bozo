@@ -106,7 +106,15 @@ pub enum Event {
         machine: String,
         why: String,
     },
+    /// It stopped by itself, or somebody stopped it. It has no memory left to rescue.
+    Stopped {
+        machine: String,
+    },
     Empty,
+    WakeFailed {
+        machine: String,
+        why: String,
+    },
     Woke {
         machine: String,
         took_s: f64,
@@ -123,7 +131,9 @@ pub struct Report {
     pub woken: usize,
     /// Safe in the pool, and waits for room.
     pub asleep: usize,
-    /// Still on the server when its time was up, or without its memory.
+    /// Stopped during the rescue, by itself or by somebody else.
+    pub stopped: Vec<String>,
+    /// Still on the server when its time was up.
     pub lost: Vec<String>,
     /// When the server held none of them any more.
     pub empty_after_s: Option<f64>,
@@ -253,6 +263,10 @@ pub async fn rescue<C: Cluster>(
             under_way.spawn(async move {
                 let from = Instant::now();
                 let did = cluster.sleep(&one.id).await;
+                if matches!(did, Did::NoRoom | Did::Not(_)) {
+                    // It is tried again until the deadline, but not in a busy loop.
+                    sleep(Duration::from_millis(200)).await;
+                }
                 Over::Sleep(one, from.elapsed(), did)
             });
         }
@@ -297,6 +311,7 @@ pub async fn rescue<C: Cluster>(
                         );
                         to_sleep.push_back(one);
                     }
+                    Did::Gone => say(at.as_secs_f64(), Event::Stopped { machine: one.name }),
                     Did::Not(why) => {
                         pace.called_off(at);
                         say(
@@ -323,6 +338,7 @@ pub async fn rescue<C: Cluster>(
                         );
                         slept.push(one);
                     }
+                    Did::Gone => say(at.as_secs_f64(), Event::Stopped { machine: one.name }),
                     Did::NoRoom | Did::Not(_) => {
                         let why = if let Did::Not(why) = did {
                             why
@@ -336,8 +352,6 @@ pub async fn rescue<C: Cluster>(
                                 why,
                             },
                         );
-                        // Never given up before the deadline, and never in a busy loop.
-                        sleep(Duration::from_millis(100)).await;
                         to_sleep.push_back(one);
                     }
                 }
@@ -370,12 +384,13 @@ pub async fn rescue<C: Cluster>(
     .await;
 
     // What counts is what the cluster says, not what we think we did.
-    let (mut asleep, mut lost, mut elsewhere) = (0, Vec::new(), 0);
+    let (mut asleep, mut stopped, mut lost, mut elsewhere) = (0, Vec::new(), Vec::new(), 0);
     for one in &all {
         match cluster.whereabouts(&one.id).await {
             Ok(Whereabouts::On(on)) if on != worker => elsewhere += 1,
             Ok(Whereabouts::Asleep) => asleep += 1,
-            Ok(Whereabouts::On(_) | Whereabouts::Lost(_)) | Err(_) => lost.push(one.name.clone()),
+            Ok(Whereabouts::Lost(_)) => stopped.push(one.name.clone()),
+            Ok(Whereabouts::On(_)) | Err(_) => lost.push(one.name.clone()),
         }
     }
     let woken = woken.min(elsewhere);
@@ -384,6 +399,7 @@ pub async fn rescue<C: Cluster>(
         moved: moved.min(elsewhere - woken),
         woken,
         asleep,
+        stopped,
         lost,
         empty_after_s,
     })
@@ -432,7 +448,19 @@ async fn wake<C: Cluster>(cluster: &C, slept: Vec<Subject>, settings: &Settings,
                     took_s: took.as_secs_f64(),
                 });
             }
-            Ok(Some(Ok((one, _, _)))) => waiting.push_back(one),
+            Ok(Some(Ok((_, _, Did::Gone)))) => {}
+            Ok(Some(Ok((one, _, did)))) => {
+                let why = if let Did::Not(why) = did {
+                    why
+                } else {
+                    "no worker has room".into()
+                };
+                say(Event::WakeFailed {
+                    machine: one.name.clone(),
+                    why,
+                });
+                waiting.push_back(one);
+            }
             Ok(Some(Err(_))) => {}
             Ok(None) | Err(_) => return woken,
         }

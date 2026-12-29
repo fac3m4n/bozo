@@ -65,6 +65,21 @@ fn free_mib(meminfo: &str) -> Option<u64> {
     Some(kib / 1024)
 }
 
+impl Virtax {
+    /// What became of a machine by a call. One that failed is looked at: a machine that has stopped fails every call.
+    async fn became(&self, id: &str, arrival: Result<Arrival, Error>) -> Did {
+        let did = did(arrival);
+        if matches!(did, Did::Done) {
+            return did;
+        }
+        match self.client.machines().get(id).await {
+            Ok(machine) if machine.phase == Phase::Stopped => Did::Gone,
+            Err(Error::Missing(_)) => Did::Gone,
+            _ => did,
+        }
+    }
+}
+
 impl Cluster for Virtax {
     async fn fence(&self, worker: &str) -> anyhow::Result<()> {
         self.client.node(worker).exclude().await?;
@@ -104,15 +119,15 @@ impl Cluster for Virtax {
     }
 
     async fn move_away(&self, id: &str) -> Did {
-        did(self.client.machine(id).move_().wait().await)
+        self.became(id, self.client.machine(id).move_().wait().await).await
     }
 
     async fn sleep(&self, id: &str) -> Did {
-        did(self.client.machine(id).hibernate().wait().await)
+        self.became(id, self.client.machine(id).hibernate().wait().await).await
     }
 
     async fn wake(&self, id: &str) -> Did {
-        did(self.client.machine(id).wake().wait().await)
+        self.became(id, self.client.machine(id).wake().wait().await).await
     }
 
     async fn whereabouts(&self, id: &str) -> anyhow::Result<Whereabouts> {

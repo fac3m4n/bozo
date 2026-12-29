@@ -16,7 +16,7 @@ struct Said {
 #[derive(Subcommand)]
 enum What {
     /// Empty a worker now, by a deadline. Says each step as a line of JSON on standard error, and how it ended on
-    /// standard output. Exits with 1 when a machine was lost.
+    /// standard output. Exits with 1 when a machine was lost or stopped.
     Rescue {
         worker: String,
         /// The time until the server is gone.
@@ -63,7 +63,7 @@ async fn main() -> anyhow::Result<ExitCode> {
     })
     .await?;
     println!("{}", serde_json::to_string(&report)?);
-    Ok(if report.lost.is_empty() {
+    Ok(if report.lost.is_empty() && report.stopped.is_empty() {
         ExitCode::SUCCESS
     } else {
         ExitCode::from(1)
