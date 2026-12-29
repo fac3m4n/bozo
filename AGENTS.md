@@ -44,6 +44,7 @@ Commitizen style, checked by `.githooks/commit-msg` (in a new clone: `git config
 
 - `type(scope): subject`, imperative, 100 characters at most, no full stop.
 - Types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert, bump.
+- No `Co-authored-by` line for an AI or an editor, `cursoragent@cursor.com` above all. The hook takes that one out. Check with `git log -1 --format=%B` before a push.
 - One logical change a commit, committed as it is finished. The history shows judges what was made during the hackathon.
 - Never commit secrets, `cluster.toml` or `.virtax-state/`. Never skip the hook.
 

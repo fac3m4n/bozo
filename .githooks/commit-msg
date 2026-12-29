@@ -1,5 +1,9 @@
 #!/bin/sh
 # Commitizen (conventional commits) check with no dependencies.
+
+# The editor adds itself as a co-author, even with its attribution setting off. That line is taken out.
+kept=$(sed '/^[Cc]o-[Aa]uthored-[Bb]y:.*cursoragent@cursor\.com/d' "$1") && printf '%s\n' "$kept" > "$1"
+
 subject=$(sed -n '/^#/!{/./{p;q;};}' "$1")
 types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert|bump'
 
