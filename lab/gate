@@ -42,6 +42,7 @@ export PATH=$here:$PATH
 
 way=${1:?drain, move or hibernate} notice=${2:-30} count=${3:-22} ballast=${4:-64}
 from=w0
+exec 9> /tmp/bozo-lab.lock; flock -n 9 || { echo "gate: another test uses this lab" >&2; exit 1; }
 notes=$(mktemp -d /tmp/gate.XXXXXX)
 say() { echo "gate: $*" >&2; }
 now() { date +%s.%N; }
@@ -161,6 +162,7 @@ at=$(tr ' ' '\n' <<< "$NODES" | sed -n "s/^$from=//p")
 unsaved=$(ssh "$at" "sudo python3 -" < "$here/unsaved" 2> /dev/null | jq -s 'map(.held_mib) | add | round' || echo null)
 say "notice: $notice s, ${unsaved:-?} MiB unsaved"
 begun=$(now) left_all=null
+echo "$begun $notice $way" > /tmp/bozo-notice  # for lab/show
 leave
 while (( $(echo "$(since "$begun") < $notice" | bc) )); do
     left=$(machines "[.machines[] | select(.on == \"$from\")] | length")
@@ -179,6 +181,7 @@ while (( $(echo "$(since "$begun") < $notice" | bc) )); do
     fi
 done
 "$host" kill "$from"
+echo "$begun $notice $way $(now)" > /tmp/bozo-notice
 at_kill=$(tail -1 "$notes/left" | cut -d' ' -f2)
 wait
 asleep=0

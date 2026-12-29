@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""lab/show: the three workers and their machines, live, for a second terminal beside lab/gate.
+
+Every square is a machine. It is drawn from what Virtax says, about three times a second, and from nothing bozo says.
+Runs where lab/gate runs. Ctrl-C ends it.  lab/show --once FILE draws one answer of `vx --json machine list`.
+"""
+import json, os, subprocess, sys, time
+
+WORKERS = ["w0", "w1", "w2"]
+GREEN, YELLOW, RED, BLUE, GREY, BOLD, END = "\033[32m", "\033[33m", "\033[31m", "\033[36m", "\033[90m", "\033[1m", "\033[0m"
+WIDTH = 24
+
+
+def vx(*said):
+    try:
+        done = subprocess.run(["vx", "--json", *said], capture_output=True, text=True, timeout=5)
+        return json.loads(done.stdout) if done.returncode == 0 else None
+    except (subprocess.TimeoutExpired, ValueError):
+        return None
+
+
+def notice():
+    """When the notice came, how long it leaves, by which way they leave, and when the server was killed."""
+    try:
+        with open("/tmp/bozo-notice") as said:
+            words = said.read().split()
+        return float(words[0]), float(words[1]), words[2], float(words[3]) if len(words) > 3 else None
+    except (OSError, IndexError, ValueError):
+        return None
+
+
+def squares(machines, colour):
+    text = "■ " * len(machines)
+    rows = [text[at:at + WIDTH * 2] for at in range(0, len(text), WIDTH * 2)] or [""]
+    return [colour + row + END for row in rows]
+
+
+def draw(machines, said, now):
+    out = [""]
+    begun, leaves, way, killed = said or (None, 0, "", None)
+    recent = begun is not None and now - begun < 300
+    dead = recent and killed is not None
+    if not recent:
+        out += [f"  {BOLD}No notice{END}", ""]
+    elif dead:
+        out += [f"  {BOLD}{RED}w0 is gone{END}, {killed - begun:.0f} s after its notice", ""]
+    else:
+        left = max(0.0, begun + leaves - now)
+        done = int(40 * left / leaves) if leaves else 0
+        out += [f"  {BOLD}{YELLOW}w0 is taken back in {left:4.1f} s{END}  {YELLOW}{'━' * done}{GREY}{'━' * (40 - done)}{END}", ""]
+    lost = 0
+    for worker in WORKERS:
+        here = [one for one in machines if one.get("on") == worker and one["phase"] in ("running", "paused")]
+        gone = dead and worker == "w0"
+        lost += len(here) if gone else 0
+        what = f"{RED}lost with it{END}" if gone and here else f"{GREY}dead{END}" if gone else ""
+        out.append(f"  {BOLD}{worker}{END}  {len(here):3d} machines  {what}")
+        out += ["      " + row for row in squares(here, RED if gone else GREEN)] + [""]
+    asleep = [one for one in machines if one["phase"] == "hibernated"]
+    out.append(f"  {BOLD}pool{END} {len(asleep):2d} asleep, memory saved")
+    out += ["      " + row for row in squares(asleep, BLUE)] + [""]
+    if dead:
+        out.append(f"  {BOLD}{len(machines) - lost} of {len(machines)} saved{END}  by {'virtax drain' if way == 'drain' else 'bozo'}")
+    return out
+
+
+def main():
+    if sys.argv[1:2] == ["--once"]:
+        with open(sys.argv[2]) as answer:
+            print("\n".join(draw(json.load(answer)["machines"], notice(), time.time())))
+        return
+    print("\033[2J\033[?25l", end="")
+    try:
+        while True:
+            answer = vx("machine", "list")
+            if answer is not None:
+                lines = draw(answer["machines"], notice(), time.time())
+                print("\033[H" + "\n".join(line + "\033[K" for line in lines) + "\033[J", end="", flush=True)
+            time.sleep(0.3)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        print("\033[?25h" + END)
+
+
+if __name__ == "__main__":
+    main()
