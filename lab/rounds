@@ -1,0 +1,40 @@
+#!/bin/bash
+# lab/rounds [ROUNDS] [SEED]: kills w0 again and again, each time in other circumstances, and counts what is lost.
+#
+# What a round is follows from SEED and its number alone, so that it can be done again: lab/rounds 1 SEED FIRST.
+# DRY=1 only says what the rounds would be.
+# One JSON line a round goes to ~/lab/rounds/SEED.jsonl. The logs of a round that did not save every machine are kept
+# beside it. A round whose test itself failed is written down as such, and is neither a success nor a loss.
+# The agents have to run already (lab/agents up).
+set -uo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+rounds=${1:-10} seed=${2:-1} first=${3:-1}
+out=$HOME/lab/rounds; mkdir -p "$out"
+# A boxd machine is put to sleep after hours without traffic, whatever it computes.
+( while sleep 600; do curl -fsS -o /dev/null -m 10 https://virtax.dev/ || true; done ) > /dev/null 2>&1 & awake=$!
+trap 'pkill -P $awake; kill $awake' EXIT
+for round in $(seq "$first" $((first + rounds - 1))); do
+    RANDOM=$(( (seed * 7919 + round * 104729) % 32768 ))
+    # Not in a subshell: bash gives each of those a RANDOM of its own.
+    pick() { local -n into=$1; shift; local at=$((RANDOM % $# + 1)); into=${!at}; }
+    pick count 4 9 14 18 22 24; pick notice 30 30 30 45 60; pick ballast 16 64 64 110; pick DISK_MIB 1 16 64
+    export DISK_MIB FULL='''' SLEEP='' BUSY='' CUT='' NET=''
+    case $(( RANDOM % 10 )) in 0 | 1) FULL=1 ;; 2) SLEEP=1 ;; 3) BUSY=1; (( count > 14 )) && count=14; notice=60 ;; 4) NET=1gbit; notice=60 ;; esac
+    [[ -n $FULL ]] || (( RANDOM % 4 )) || CUT=empty
+    begun=$(date +%s)
+    echo "rounds: $round: $count machines of $ballast MiB, $notice s${FULL:+, full}${SLEEP:+, sleep}${BUSY:+, busy}${NET:+, $NET}${CUT:+, cut when empty}" >&2
+    [[ -z ${DRY:-} ]] || continue
+    line=$("$here/gate" agent "$notice" "$count" "$ballast" 2> "$out/log")
+    if ! jq -e .survived <<< "$line" > /dev/null 2>&1; then
+        line=$(jq -nc --arg why "$(grep '^gate:' "$out/log" | tail -1)" '{no_result: $why}')
+        cp "$out/log" "$out/$seed-$round.log"
+    elif jq -e '.survived < .machines' <<< "$line" > /dev/null; then
+        cp "$out/log" "$out/$seed-$round.log"
+        notes=$(sed -n 's/.*second by second: \(.*\)\/left$/\1/p' "$out/log"); [[ -z $notes ]] || cp -r "$notes" "$out/$seed-$round.notes"
+    fi
+    jq -c --argjson seed "$seed" --argjson round "$round" --argjson took "$(( $(date +%s) - begun ))" '{seed: $seed, round: $round, took_s: $took} + .' <<< "$line" >> "$out/$seed.jsonl"
+    rm -rf /tmp/gate.*
+done
+[[ -z ${DRY:-} ]] || exit 0
+jq -sc '{rounds: length, without_result: map(select(.no_result)) | length, machines: map(.machines // 0) | add, survived: map(.survived // 0) | add,
+    rounds_with_a_loss: map(select(.survived != null and .survived < .machines) | .round), slowest_empty_s: map(.empty_after_s // 0) | max}' "$out/$seed.jsonl"
