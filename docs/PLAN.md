@@ -21,7 +21,8 @@
 | 2 | Hibernation as the safety net | **Done** for small machines: nothing lost in 2 runs |
 | 2b | Busy and large machines: never begin a move that may not end in time | **Done** for one busy machine among small ones ([lab](../results/hard/README.md), [EC2](../results/aws/README.md)). Processor time alone tells busy from calm badly |
 | 3 | `bozo guard` | A busy server that plain hibernation cannot save in time is saved |
-| 4 | Agent and notice listeners | A fake AWS or Google notice starts the rescue |
+| 4 | Agent and notice listeners | **Done** with a made-up EC2 notice: 22 of 22 in 4 runs, also when the agent dies with its server ([results](../results/agent/README.md)). Google's is tested without a server only |
+| 4b | Be done in time when the agent runs on the server itself | One run ended 0.7 s before the server did. Find out why |
 | 5 | README, 3-minute video, **first hand-in by 31 December** | Handed in |
 | 6 | Scale and proof: about 100 machines on a server, hundreds of cuts, connections, other processors | Every run published, failures too |
 | 7 | Real servers on AWS: **first session done** ([results](../results/aws/README.md)). Still to do: one server really terminated, on video. A real spot notice needs another plan than our free one | On video. Final hand-in by 2 January, 23:59 CET |
