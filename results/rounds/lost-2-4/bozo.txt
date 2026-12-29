@@ -1,0 +1,4 @@
+1798565796.463974 w0 bozo[1399]: the server is taken back in 59 s
+1798565796.499279 w0 bozo[1399]: {"at_s":0.034,"deadline_s":52.683247264,"machines":24,"mib":6144,"what":"began"}
+1798565796.545270 w0 bozo[1399]: {"at_s":0.078,"busy":0,"carry_mib":6144,"said":0,"what":"asked"}
+1798565812.527026 w0 bozo[1399]: {"at_s":16.059,"machines":["g23","g12","g4","g5","g17","g24","g13","g1","g18","g15","g16","g21","g20","g11","g22","g10","g3","g8","g6","g19","g9","g7","g14"],"moving":1,"what":"sleeping"}

@@ -1,0 +1,12 @@
+#!/bin/bash
+# lab/watch NAME: until it is ended, says every second what a worker sends, what waits in its queue, and what its
+# machines have not saved. For finding out why a rescue was slow. Runs where lab/gate runs, and keeps its log there.
+NODES="ctl=10.77.0.10 w0=10.77.0.20 w1=10.77.0.21 w2=10.77.0.22"; [[ ! -f $HOME/lab/nodes ]] || . "$HOME/lab/nodes"
+at=$(tr ' ' '\n' <<< "$NODES" | sed -n "s/^${1:-w0}=//p"); here=$(cd "$(dirname "$0")" && pwd)
+ssh "$at" "cat > /tmp/unsaved.py" < "$here/unsaved"
+exec ssh -o ServerAliveInterval=2 -o ServerAliveCountMax=5 "$at" 'dev=$(ip -o route get 10.77.0.10 2> /dev/null | grep -o "dev [^ ]*" | cut -d" " -f2); before=$(cat /sys/class/net/$dev/statistics/tx_bytes)
+while sleep 1; do
+    now=$(cat /sys/class/net/$dev/statistics/tx_bytes)
+    echo "$(date +%s.%N | cut -c1-12) sent $(( (now - before) / 1048576 )) MiB/s, queue $(tc -s qdisc show dev $dev | grep -o "backlog [^ ]* [^ ]*" | head -1), dropped $(tc -s qdisc show dev $dev | grep -o "dropped [0-9]*" | head -1), unsaved $(sudo python3 /tmp/unsaved.py | grep -o "held_mib\": [0-9.]*" | cut -d" " -f2 | paste -sd+ | bc) MiB, free $(awk "/MemAvailable/ {print int(\$2 / 1024)}" /proc/meminfo) MiB, load $(cut -d" " -f1 /proc/loadavg)"
+    before=$now
+done'
