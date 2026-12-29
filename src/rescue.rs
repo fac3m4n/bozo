@@ -280,7 +280,18 @@ pub async fn rescue<C: Cluster>(
         } else {
             look_again
         };
+        // Saved side by side they all end at the same time. Where there is no time for all, that would be none of
+        // them, so only as many are begun as will be over, the small ones first: the most machines that are saved.
+        to_sleep
+            .make_contiguous()
+            .sort_by_key(|one| (left_mib(one), one.id.clone()));
+        let time = (deadline - now).saturating_sub(settings.save_overhead);
+        let fits_mib = (time.as_secs_f64() * save_mib_s) as u64;
         while saving.len() < settings.sleeps_at_once {
+            let begun_mib: u64 = saving.values().sum();
+            if !saving.is_empty() && to_sleep.front().is_some_and(|one| begun_mib + left_mib(one) > fits_mib) {
+                break;
+            }
             let Some(one) = to_sleep.pop_front() else { break };
             saving.insert(one.id.clone(), left_mib(&one));
             saving_since.get_or_insert(now);

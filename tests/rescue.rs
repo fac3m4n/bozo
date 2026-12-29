@@ -330,6 +330,8 @@ async fn more_than_the_notice_can_save_is_said_to_be_lost() {
     let fake = Fake::new(&[1024; 16], 20);
     let report = run(&fake, 20).await;
     assert!(!report.lost.is_empty());
+    // Begun all at once, none would be over in time. At the 300 MiB/s it was told of, 16 s are enough for 4.
+    assert!(report.lost.len() <= 12, "{report:?}");
     assert_eq!(
         report.moved + report.woken + report.asleep + report.lost.len(),
         16,
