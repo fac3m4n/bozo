@@ -6,6 +6,7 @@
 |---|---|---|---|---|
 | [Seed 1, 1 to 12](2026-12-29-first-12.jsonl), 29 December | before the changes below | 189 | 189 | none |
 | [Seed 2, 1 to 5](2026-12-29-seed-2-first-5.jsonl), 29 December | before the changes below | 71 | 47 | **round 4: all 24** |
+| [Seed 3, 1 to 4](2026-12-29-seed-3-first-4.jsonl), 29 December | with those changes | 49 | 47 | **round 3: 2 of 22** |
 
 ## The round that lost everything
 
@@ -27,3 +28,9 @@ The first 0 is the round itself. The test counts the runs without a guard as 0 i
 - The guard began too late to know the speed. While that is only a guess it now takes its first point much earlier.
 
 **What is still so.** This case is at the edge. With the guard off, 4 of 24 are lost. Later rounds have at most 14 machines on the slow network, so they do not test it again.
+
+## Two lost by the repair
+
+Round 3 of seed 3 was an easy one: 22 small machines, a fast network, 30 s. bozo needed all of its time, and 2 were still on the server ([its log](lost-3-3.txt)). Before the repair above, the same kind of round took 11 to 13 s.
+
+The repair had bozo save four machines, take what they reached for the most the server can do, and hold the others back for that. But four machines are slow by themselves, whatever the server can do. Now it saves ever more at once, and stops adding only when that makes it no faster. Two tests keep both sides in place: a slow server that looked fast, and a fast one that looked slow.
