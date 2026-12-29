@@ -188,6 +188,16 @@ async fn with_time_and_room_nothing_ever_stops() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_fast_network_is_found_out_and_used() {
+    // As on EC2: saving it all would take most of the notice, and a move is over in a moment.
+    let fake = Fake::new(&[160; 22], 30).with(|state| state.mib_s = 1200.0);
+    let mut settings = Settings::new(Duration::from_secs(30));
+    settings.save_mib_s = 200.0;
+    let report = rescue(&fake, "w0", &settings, |_, _| {}).await.unwrap();
+    assert!(report.moved >= 20 && report.lost.is_empty(), "{report:?}");
+}
+
+#[tokio::test(start_paused = true)]
 async fn what_cannot_be_moved_in_time_sleeps_and_wakes_elsewhere() {
     let fake = Fake::new(&[256; 30], 34);
     let report = run(&fake, 34).await;

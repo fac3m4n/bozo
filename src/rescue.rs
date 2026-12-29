@@ -200,8 +200,15 @@ pub async fn rescue<C: Cluster>(
             Duration::from_secs_f64(doubt * (beside + one.carries_mib()) as f64 / send_mib_s)
         };
         // Those that would not make it even with the server to themselves are hibernated now, not at the last moment.
-        let (may, cannot): (VecDeque<_>, VecDeque<_>) =
-            waiting.drain(..).partition(|one| now + long(one, 0) <= sleep_at);
+        // How fast the server sends is not known before a move has been timed: until then calm ones wait for that,
+        // as long as there is time to hibernate them after all.
+        let (may, cannot): (VecDeque<_>, VecDeque<_>) = waiting.drain(..).partition(|one| {
+            if sent_mib == 0 && one.calm() {
+                now < sleep_at
+            } else {
+                now + long(one, 0) <= sleep_at
+            }
+        });
         waiting = may;
         if !cannot.is_empty() {
             say(
@@ -230,11 +237,15 @@ pub async fn rescue<C: Cluster>(
                 Over::Move(one, from.elapsed(), did)
             });
         }
-        let look_again = waiting
-            .iter()
-            .filter_map(|one| sleep_at.checked_sub(long(one, 0)))
-            .min()
-            .unwrap_or(sleep_at);
+        let look_again = if sent_mib == 0 {
+            sleep_at
+        } else {
+            waiting
+                .iter()
+                .filter_map(|one| sleep_at.checked_sub(long(one, 0)))
+                .min()
+                .unwrap_or(sleep_at)
+        };
         while saving.len() < settings.sleeps_at_once {
             let Some(one) = to_sleep.pop_front() else { break };
             saving.insert(one.id.clone(), one.carries_mib());
