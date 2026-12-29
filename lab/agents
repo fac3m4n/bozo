@@ -35,6 +35,7 @@ EOF
             echo "lab: bozo's agent runs on $name" >&2
         done ;;
     notice) ssh "$(at "$2")" "printf '{\"action\": \"terminate\", \"time\": \"%s\"}' \$(date -u -d '+$3 seconds' +%Y-%m-%dT%H:%M:%SZ) | sudo tee /run/bozo-lab/instance-action > /dev/null" ;;
+    follow) timeout 200 ssh -o ServerAliveInterval=2 -o ServerAliveCountMax=2 "$(at "$2")" "sudo journalctl -u bozo-agent -f -n 0 --no-pager -o short-unix" || true ;;
     log) ssh "$(at "$2")" "sudo journalctl -u bozo-agent --no-pager -o cat -b" ;;
     *) sed -n '3,5p' "$0" >&2; exit 2 ;;
 esac

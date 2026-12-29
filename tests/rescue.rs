@@ -221,6 +221,21 @@ async fn what_cannot_be_moved_in_time_sleeps_and_wakes_elsewhere() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_server_slower_than_we_were_told_is_noticed() {
+    // It saves 160 MiB/s and not 400. Half of the machines are to sleep, so that this shows early.
+    let fake = Fake::new(&[256; 14], 30).with(|state| {
+        state.mib_s = 160.0;
+        for n in 0..7 {
+            state.machines.get_mut(&format!("m{n:03}")).unwrap().0.only_sleep = true;
+        }
+    });
+    let mut settings = Settings::new(Duration::from_secs(30));
+    settings.save_mib_s = 400.0;
+    let report = rescue(&fake, "w0", &settings, |_, _| {}).await.unwrap();
+    assert!(report.lost.is_empty(), "{report:?}");
+}
+
+#[tokio::test(start_paused = true)]
 async fn full_neighbours_lose_nothing() {
     let fake = Fake::new(&[256; 22], 40).with(|state| state.room_mib = 512);
     let report = run(&fake, 40).await;

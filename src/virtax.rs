@@ -122,13 +122,30 @@ impl Virtax {
     /// Wakes every marked machine that sleeps, and takes the mark from those that run. Says which it asked to wake.
     pub async fn tend(&self) -> anyhow::Result<Vec<String>> {
         let mut woken = Vec::new();
-        for machine in self.client.machines().list().await? {
+        let machines = self.client.machines().list().await?;
+        // While a server still has machines to save, waking others would take from what it has left of its pool and
+        // its network. Once it is dead, what is recorded on it is not coming back and holds nobody up.
+        let nodes = self.client.nodes().await?;
+        let alive = |name: &str| {
+            nodes.members.iter().any(|member| {
+                matches!(member, Member::Worker(worker) if worker.name.as_str() == name && worker.health == Health::Alive)
+            })
+        };
+        let rescuing = |name: &str| {
+            alive(name)
+                && machines
+                    .iter()
+                    .any(|one| one.on.as_ref().is_some_and(|on| on.as_str() == name))
+        };
+        for machine in &machines {
             if !machine.labels.contains_key(MARK) {
                 continue;
             }
             let id = machine.id.to_string();
             match (machine.phase, machine.wanted) {
-                (Phase::Hibernated, Phase::Hibernated) => {
+                (Phase::Hibernated, Phase::Hibernated)
+                    if !machine.labels.get(MARK).is_some_and(|from| rescuing(from)) =>
+                {
                     // No room now, or somebody else was quicker: it is looked at again at the next turn.
                     if self.client.machine(&machine.id).wake().await.is_ok() {
                         woken.push(id);

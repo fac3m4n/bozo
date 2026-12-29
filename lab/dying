@@ -1,0 +1,12 @@
+#!/bin/bash
+# lab/dying [SECONDS]: 22 machines on w0 that nobody touches. Which stop by themselves, and when?
+
+export PATH=$HOME/bin:$PATH; eval "$(~/bin/cluster env)"
+sed -e '/^say "notice/,$d' ~/bin/gate > ~/bin/gate-make; chmod +x ~/bin/gate-make
+~/bin/gate-make bozo 30 22 2>&1 | tail -3
+begun=$(date +%s)
+while (( $(date +%s) - begun < ${1:-240} )); do
+  vx --json machine list | jq -c '.machines[]|select(.phase!="running")|{name,id,phase,ended,waiting}' | while read -r l; do echo "$(( $(date +%s) - begun )) $l"; done
+  sleep 5
+done | awk '{k=$2} !seen[k]++'
+vx --json machine list | jq -r '.machines|length'

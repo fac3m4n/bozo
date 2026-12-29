@@ -62,11 +62,11 @@ impl Settings {
         }
     }
 
-    fn to_save(&self, mib: u64) -> Duration {
+    fn to_save(&self, mib: u64, mib_s: f64) -> Duration {
         if mib == 0 {
             return Duration::ZERO;
         }
-        self.save_overhead + Duration::from_secs_f64(mib as f64 / self.save_mib_s)
+        self.save_overhead + Duration::from_secs_f64(mib as f64 / mib_s)
     }
 }
 
@@ -191,6 +191,9 @@ pub async fn rescue<C: Cluster>(
     let mut pace = Pace::new(settings.moves_at_first, settings.moves_at_most, begun.elapsed());
     let mut send_mib_s = settings.send_mib_s;
     let (mut first_move, mut sent_mib) = (None, 0);
+    // Never taken for faster than we were told, only for slower: a server is slow on just the day it is taken back.
+    let mut save_mib_s = settings.save_mib_s;
+    let (mut first_save, mut saved_mib) = (None, 0);
     let mut moved = 0;
 
     loop {
@@ -202,7 +205,9 @@ pub async fn rescue<C: Cluster>(
         let at_risk: u64 = waiting.iter().chain(&to_sleep).map(Subject::carries_mib).sum::<u64>()
             + moving.values().sum::<u64>()
             + saving.values().sum::<u64>();
-        let sleep_at = deadline.checked_sub(settings.to_save(at_risk)).unwrap_or(now);
+        let sleep_at = deadline
+            .checked_sub(settings.to_save(at_risk, save_mib_s))
+            .unwrap_or(now);
 
         // A move cannot be taken back, so it is begun only when it would be over before that time even if it took
         // much longer than reckoned.
@@ -264,6 +269,7 @@ pub async fn rescue<C: Cluster>(
         while saving.len() < settings.sleeps_at_once {
             let Some(one) = to_sleep.pop_front() else { break };
             saving.insert(one.id.clone(), one.carries_mib());
+            first_save.get_or_insert(now);
             let cluster = cluster.clone();
             under_way.spawn(async move {
                 let from = Instant::now();
@@ -334,6 +340,14 @@ pub async fn rescue<C: Cluster>(
                 saving.remove(&one.id);
                 match did {
                     Did::Done => {
+                        // They are saved side by side and end together, so what is under way counts for half.
+                        saved_mib += one.carries_mib();
+                        if let Some(first) = first_save {
+                            let so_far = saved_mib as f64 + saving.values().sum::<u64>() as f64 / 2.0;
+                            save_mib_s = settings
+                                .save_mib_s
+                                .min(so_far / first.elapsed().as_secs_f64().max(0.001));
+                        }
                         say(
                             at.as_secs_f64(),
                             Event::Slept {

@@ -107,7 +107,10 @@ leave() {
         bozo)
             bozo rescue "$from" --notice "${notice}s" --save-rate "${SAVE_RATE:-400}" --send-rate "${SEND_RATE:-50}" --wake-for "$([[ -n ${FULL:-} ]] && echo 5s || echo 60s)" \
                 > "$notes/bozo.json" 2> "$notes/bozo.log" & ;;
-        agent) "$here/agents" notice "$from" "$notice" ;;
+        agent)
+            # Its log is read as it is written: what is only on the server is lost with it.
+            "$here/agents" follow "$from" > "$notes/bozo.log" 2>&1 &
+            sleep 1; "$here/agents" notice "$from" "$notice" ;;
         *) say "no such way: $way"; exit 2 ;;
     esac
 }
