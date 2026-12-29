@@ -34,6 +34,8 @@ set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 host=$here/host; [[ -x $host ]] || host=$here/lab
 eval "$("$here/cluster" env)"
+export PATH=$here:$PATH
+[[ ${1:-} != bozo ]] || command -v bozo > /dev/null || { echo "gate: there is no bozo in $here or on PATH" >&2; exit 2; }
 
 way=${1:?drain, move or hibernate} notice=${2:-30} count=${3:-22} ballast=${4:-64}
 from=w0
