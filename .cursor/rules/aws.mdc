@@ -1,0 +1,18 @@
+---
+description: How this workspace uses AWS. Read before any AWS command, script or infrastructure code.
+alwaysApply: false
+---
+
+# AWS for bozo
+
+Adapted from AWS's [starter rules](https://github.com/aws/agent-toolkit-for-aws/blob/main/rules/aws-starter-rules.md) for the new AWS experience. `AGENTS.md` wins where they differ.
+
+- Project `bozo`, Region `eu-north-1` only. Profile `default`, from `aws login` (renew with `aws login --region eu-north-1`).
+- Free plan with $100 of credits, checked 29 December 2026: Spot Instances and AWS FIS are denied by a service control policy. Regular instances are allowed: 8 vCPUs in all. `m7i-flex.large` and `c7i-flex.large` are free-tier types with nested virtualization.
+- **Ask before creating anything that costs money**, and say what it costs an hour. Try `--dry-run` first.
+- Tag everything `project=bozo`. Give every test server an end of its own (`shutdown -h` on a timer, with `instance-initiated-shutdown-behavior=terminate`).
+- After each test, list and remove what is tagged: instances, volumes, security groups, key pairs. Say what is left.
+- Open SSH to our own address only, never to `0.0.0.0/0`.
+- Say "project", not "account", and "AWS Settings" for billing and plan changes.
+- On a sudden "access denied", check the plan (`aws freetier get-account-plan-state --region us-east-1`) and the spend limit before anything else.
+- Prefer AWS's own documentation and skills through the `aws-mcp` server over memory.
