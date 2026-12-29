@@ -1,0 +1,75 @@
+gate: 24 machines on w0, each with 110 MiB of random memory
+lab: w0 sends at most: 1gbit
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_41f9fcc0681cfe76696c
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_db6b70d7e2b549eb5743
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_7cefa1109dad2c7fccb3
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_6ddc600a3a30efc9ae23
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_dadf94540e8adb2aef54
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_6a83aa436aa4c4a297fc
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_baf346a4dd317bd9f7c3
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_b0526e6ada752437a5c7
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_e999f970e49d511e76bb
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_64e6982f1202dc17d179
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_06178df20daacb29c451
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_88b90bfac0f9ab9ab1c9
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_1ec955d3fe20bb0b600c
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_3f71bfb1e0acabad1e31
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_44e874d67e2fc1581803
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_fc14b0a2080bb28edefa
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_30a734dda822a76e50de
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_b84533e43016046f4e87
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_acd55c008b3ad43b86be
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_88caedad6ccc8e43181b
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_e7c62ad8f5474dc5915b
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_0c2f553e516ed3586f99
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_8c33dd5def86a7844a08
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_70363d611a8654b854c0
+gate: notice: 60 s, 5587 MiB unsaved
+lab: w0 is gone
+gate: the disk of mch_acd55c008b3ad43b86be is wrong
+gate: the disk of mch_fc14b0a2080bb28edefa is wrong
+gate: the disk of mch_1ec955d3fe20bb0b600c is wrong
+gate: the disk of mch_0c2f553e516ed3586f99 is wrong
+gate: the disk of mch_3f71bfb1e0acabad1e31 is wrong
+gate: the disk of mch_6ddc600a3a30efc9ae23 is wrong
+gate: the disk of mch_88b90bfac0f9ab9ab1c9 is wrong
+gate: the disk of mch_70363d611a8654b854c0 is wrong
+gate: the disk of mch_db6b70d7e2b549eb5743 is wrong
+gate: the disk of mch_e999f970e49d511e76bb is wrong
+gate: the disk of mch_b84533e43016046f4e87 is wrong
+gate: the disk of mch_06178df20daacb29c451 is wrong
+gate: the disk of mch_44e874d67e2fc1581803 is wrong
+gate: the disk of mch_8c33dd5def86a7844a08 is wrong
+gate: the disk of mch_64e6982f1202dc17d179 is wrong
+gate: the disk of mch_7cefa1109dad2c7fccb3 is wrong
+gate: the disk of mch_baf346a4dd317bd9f7c3 is wrong
+gate: the disk of mch_e7c62ad8f5474dc5915b is wrong
+gate: the disk of mch_dadf94540e8adb2aef54 is wrong
+gate: the disk of mch_b0526e6ada752437a5c7 is wrong
+gate: the disk of mch_6a83aa436aa4c4a297fc is wrong
+gate: the disk of mch_30a734dda822a76e50de is wrong
+gate: how many were left, second by second: /tmp/gate.LO5mpw/left

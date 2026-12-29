@@ -1,0 +1,29 @@
+# Killing the server again and again
+
+`lab/rounds ROUNDS SEED`: every round makes a random mix of machines on `w0`, gives it a notice of 30, 45 or 60 s, and kills it at the deadline or the moment bozo calls it empty. Some rounds have full neighbours, a slow network, a machine that never stops writing, or machines that may only be hibernated. The same seed and number make the same round again. The nested lab, virtax 0.1.26.
+
+| Rounds | bozo | Machines | Survived | Rounds with a loss |
+|---|---|---|---|---|
+| [Seed 1, 1 to 12](2026-12-29-first-12.jsonl), 29 December | before the changes below | 189 | 189 | none |
+| [Seed 2, 1 to 5](2026-12-29-seed-2-first-5.jsonl), 29 December | before the changes below | 71 | 47 | **round 4: all 24** |
+
+## The round that lost everything
+
+24 machines of 256 MiB, on a server that sends 1 Gbit/s, each writing 64 MiB to its disk just before a notice of 60 s. That is up to 7.1 GB to send, of which 6.4 GB fit. The server is also nearly out of memory. We ran it again and again ([raw](lost-2-4/repeats.jsonl)):
+
+| bozo | Guard | Survived of 24 |
+|---|---|---|
+| Before | on | 0, 0, 0 |
+| Before | off | 22 with their memory, disks not known; 3, one of them with a disk that was wrong or not known |
+| After | on | **24, 24** |
+| After | off | 20 |
+
+The first 0 is the round itself. The test counts the runs without a guard as 0 in the raw lines, because the checksum of the last write was missing or did not match. It could not tell those two apart then. Now it can.
+
+**What was wrong**
+
+- The guard went on taking points while the server ran out of memory, until nothing on it moved any more ([what the server did](lost-2-4/watch-of-the-repeat.txt)). It now takes none when less than 15% of the memory is left, and says so.
+- bozo believed in 250 MiB/s where 120 were possible, began to save all machines at once, and hardly any was over in time. It now reads from the server's network devices how fast it sends, and where time is short it begins with four machines to find out.
+- The guard began too late to know the speed. While that is only a guess it now takes its first point much earlier.
+
+**What is still so.** This case is at the edge. With the guard off, 4 of 24 are lost. Later rounds have at most 14 machines on the slow network, so they do not test it again.

@@ -1,0 +1,62 @@
+1798568356.467412 w0 bozo[1924]: saved 201 MiB of mch_ee9a12dd5baa869c048a ahead, in 0.8 s
+1798568362.453536 w0 bozo[1924]: saved 201 MiB of mch_5e4c42e10c7f9bcea225 ahead, in 0.8 s
+1798568370.414811 w0 bozo[1924]: saved 201 MiB of mch_bb703bd87298c66c25b5 ahead, in 0.8 s
+1798568378.611013 w0 bozo[1924]: saved 201 MiB of mch_5bb16ea172658b909d30 ahead, in 1.0 s
+1798568388.487112 w0 bozo[1924]: saved 201 MiB of mch_382366c600e79a73f393 ahead, in 0.8 s
+1798568396.404741 w0 bozo[1924]: saved 201 MiB of mch_1ade8a10a75db2660b34 ahead, in 0.8 s
+1798568402.379283 w0 bozo[1924]: saved 201 MiB of mch_96bf5549235c17ba8d96 ahead, in 0.7 s
+1798568414.503033 w0 bozo[1924]: saved 201 MiB of mch_89fe1d47480dcb1fbb27 ahead, in 0.9 s
+1798568422.495634 w0 bozo[1924]: saved 201 MiB of mch_3421af3e31f1fb83d44b ahead, in 0.9 s
+1798568428.416485 w0 bozo[1924]: saved 201 MiB of mch_193f1bff4a1e3db2de6d ahead, in 0.8 s
+1798568440.431207 w0 bozo[1924]: saved 201 MiB of mch_cc9f60d6c25aedab346e ahead, in 0.8 s
+1798568446.644732 w0 bozo[1924]: saved 201 MiB of mch_8eef149fcc33a1c8c8eb ahead, in 1.0 s
+1798568458.555894 w0 bozo[1924]: saved 201 MiB of mch_4253825bbc4744d29f6b ahead, in 0.9 s
+1798568468.577281 w0 bozo[1924]: saved 201 MiB of mch_2baf15982464deea827e ahead, in 0.9 s
+1798568484.810242 w0 bozo[1924]: saved 201 MiB of mch_146ee3703bd6a16d3f77 ahead, in 1.2 s
+1798568500.771859 w0 bozo[1924]: saved 201 MiB of mch_d609952c606749716b75 ahead, in 1.0 s
+1798568508.803776 w0 bozo[1924]: saved 201 MiB of mch_8682ee0df9569a9ab789 ahead, in 1.1 s
+1798568520.627718 w0 bozo[1924]: saved 206 MiB of mch_7728562e97c52296b443 ahead, in 2.9 s
+1798568530.629323 w0 bozo[1924]: nearly not safe: 1590 MiB are unsaved, a notice leaves time for 5250, and this server has too little memory left to save any ahead
+1798568543.732018 w0 bozo[1924]: the server is taken back in 59 s
+1798568543.740952 w0 bozo[1924]: {"at_s":0.009,"deadline_s":53.341304731,"machines":24,"mib":6144,"what":"began"}
+1798568545.754126 w0 bozo[1924]: {"at_s":2.021,"busy":0,"carry_mib":6144,"said":0,"what":"asked"}
+1798568552.756138 w0 bozo[1924]: {"at_s":9.023,"machine":"g8","took_s":6.999157396,"what":"moved"}
+1798568553.463746 w0 bozo[1924]: {"at_s":9.732,"machine":"g10","took_s":7.70978029,"what":"moved"}
+1798568558.908725 w0 bozo[1924]: {"at_s":15.177,"machine":"g2","took_s":5.443343639,"what":"moved"}
+1798568559.265518 w0 bozo[1924]: {"at_s":15.531,"machine":"g24","took_s":5.797231352,"what":"moved"}
+1798568567.169232 w0 bozo[1924]: {"at_s":23.437,"machine":"g5","what":"move_failed","why":"its rounds cannot close: it writes 0 MB/s at share 0.10 against 1 MB/s carried"}
+1798568567.851862 w0 bozo[1924]: {"at_s":24.119,"machine":"g13","took_s":8.58643239,"what":"moved"}
+1798568569.859922 w0 bozo[1924]: {"at_s":26.128,"machines":["g11","g7","g15","g4","g3","g20","g23","g18","g12","g16","g21","g9","g22","g6","g14","g17","g1"],"moving":1,"what":"sleeping"}
+1798568574.001550 w0 bozo[1924]: {"at_s":30.269,"machine":"g1","took_s":4.137911207,"what":"slept"}
+1798568574.064026 w0 bozo[1924]: {"at_s":30.328,"machine":"g19","what":"move_failed","why":"its rounds cannot close: it writes 2 MB/s at share 0.10 against 2 MB/s carried"}
+1798568576.960731 w0 bozo[1924]: {"at_s":33.228,"machine":"g14","took_s":7.097428786,"what":"slept"}
+1798568578.796498 w0 bozo[1924]: {"at_s":35.065,"machine":"g23","took_s":8.934082723,"what":"slept"}
+1798568579.488259 w0 bozo[1924]: {"at_s":35.756,"machine":"g5","took_s":12.318436554,"what":"slept"}
+1798568579.917360 w0 bozo[1924]: {"at_s":36.185,"machine":"g3","took_s":10.054124701,"what":"slept"}
+1798568579.917360 w0 bozo[1924]: {"at_s":36.185,"machine":"g17","took_s":10.054429791,"what":"slept"}
+1798568580.006518 w0 bozo[1924]: {"at_s":36.274,"machine":"g9","took_s":10.142885566,"what":"slept"}
+1798568580.329296 w0 bozo[1924]: {"at_s":36.597,"machine":"g4","took_s":10.466613953,"what":"slept"}
+1798568580.663132 w0 bozo[1924]: {"at_s":36.931,"machine":"g18","took_s":10.800263114,"what":"slept"}
+1798568580.684319 w0 bozo[1924]: {"at_s":36.952,"machine":"g12","took_s":10.820764096,"what":"slept"}
+1798568580.850906 w0 bozo[1924]: {"at_s":37.118,"machine":"g16","took_s":10.987162471,"what":"slept"}
+1798568580.968201 w0 bozo[1924]: {"at_s":37.236,"machine":"g11","took_s":11.105421153,"what":"slept"}
+1798568581.034810 w0 bozo[1924]: {"at_s":37.303,"machine":"g15","took_s":11.171848385,"what":"slept"}
+1798568581.128017 w0 bozo[1924]: {"at_s":37.396,"machine":"g7","took_s":11.265402899,"what":"slept"}
+1798568581.351499 w0 bozo[1924]: {"at_s":37.619,"machine":"g6","took_s":11.48797155,"what":"slept"}
+1798568587.420848 w0 bozo[1924]: {"at_s":43.688,"machine":"g21","took_s":16.682954897,"what":"slept"}
+1798568587.420848 w0 bozo[1924]: {"at_s":43.689,"machine":"g20","took_s":17.043808161,"what":"slept"}
+1798568587.437940 w0 bozo[1924]: {"at_s":43.706,"machine":"g19","took_s":13.371635569,"what":"slept"}
+1798568587.456015 w0 bozo[1924]: {"at_s":43.724,"machine":"g22","took_s":16.562969323,"what":"slept"}
+1798568587.456444 w0 bozo[1924]: {"at_s":43.724,"what":"empty"}
+1798568588.958500 w0 bozo[1924]: {"at_s":45.225,"machine":"g1","took_s":1.498881539,"what":"woke"}
+1798568589.485329 w0 bozo[1924]: {"at_s":45.753,"machine":"g23","took_s":2.026746139,"what":"woke"}
+1798568590.109392 w0 bozo[1924]: {"at_s":46.373,"machine":"g5","took_s":2.645998809,"what":"woke"}
+1798568590.163743 w0 bozo[1924]: {"at_s":46.432,"machine":"g14","took_s":2.705146558,"what":"woke"}
+1798568591.283408 w0 bozo[1924]: {"at_s":47.551,"machine":"g3","took_s":2.322233582,"what":"woke"}
+1798568592.346791 w0 bozo[1924]: {"at_s":48.612,"machine":"g9","took_s":2.235520228,"what":"woke"}
+1798568592.528815 w0 bozo[1924]: {"at_s":48.794,"machine":"g17","took_s":3.041105584,"what":"woke"}
+1798568594.559839 w0 bozo[1924]: {"at_s":50.828,"machine":"g16","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798568595.451265 w0 bozo[1924]: {"at_s":51.719,"machine":"g4","took_s":5.2873915799999995,"what":"woke"}
+1798568596.923610 w0 bozo[1924]: {"at_s":53.191,"machine":"g18","took_s":5.638694408,"what":"woke"}
+1798568597.653561 w0 bozo[1924]: {"at_s":53.917,"machine":"g11","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798568598.560152 w0 bozo[1924]: {"at_s":54.828,"machine":"g15","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}

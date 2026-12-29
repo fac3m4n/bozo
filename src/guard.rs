@@ -33,7 +33,7 @@ const LEAVE_ALONE: Duration = Duration::from_secs(60);
 const TO_LAST: Duration = Duration::from_secs(600);
 const AT_MOST: Duration = Duration::from_secs(4 * 3600);
 /// A smaller point says more about its overhead than about the way to the pool.
-const TELLS_SPEED_MIB: u64 = 256;
+const TELLS_SPEED_MIB: u64 = 128;
 
 #[derive(Clone, Copy, Debug, Default)]
 struct Known {

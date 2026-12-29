@@ -48,7 +48,7 @@ bozo uses the first for as long as it can still fall back on the second:
 1. **Fence.** No new machine lands on the server.
 2. **Ask.** Every machine says how much memory it uses and how busy it is, all at once, in at most 2 s. Nothing is installed in them.
 3. **Move**, calm and small ones first. A move begins only if it would end in time though it took 2 times as long as reckoned, or 4 times for a busy machine. The first moves are timed, and the pace follows what the network really does.
-4. **Hibernate the rest**, at the last moment that still leaves time to save all of them. If saving turns out slower than expected, that moment comes sooner. If there is no time for all, it saves as many machines as fit, the small ones first.
+4. **Hibernate the rest**, at the last moment that still leaves time to save all of them. If saving turns out slower than expected, that moment comes sooner. It reads from the server's network devices how fast it really goes. If there is no time for all, it saves as many machines as fit, the small ones first.
 5. **Wake** them on servers with room. If the server dies first, the bozo on another server does it: each sleeping machine carries a label that says it is to be woken.
 6. **Clear.** Virtax itself confirms that the server holds nothing any more, unwritten disk data included.
 
@@ -91,6 +91,7 @@ CUT=empty lab/gate bozo 30   # killed the moment bozo says "empty"
 ## What it does not do
 
 - **Save a server that dies without notice.** That needs copies made all the time.
+- **Rescue a server that is overloaded already.** One that was nearly out of memory lost all 24 machines in a test. That round is safe now with the guard, and still loses some without it ([the story](results/rounds/README.md)).
 - **Beat physics.** What cannot be saved within the notice is lost, and bozo says which machines those are.
 - **Keep a server safe whose machines never rest.** It says `NOT SAFE`, and tries again ever more rarely, as each try slows such a machine for a minute or two ([details](results/guard/README.md)).
 - **Know for certain which machine is busy** when it decides about a live move. It goes by processor time, which says little about writing to memory.
