@@ -9,4 +9,4 @@ while (( $(date +%s) - begun < ${1:-240} )); do
   vx --json machine list | jq -c '.machines[]|select(.phase!="running")|{name,id,phase,ended,waiting}' | while read -r l; do echo "$(( $(date +%s) - begun )) $l"; done
   sleep 5
 done | awk '{k=$2} !seen[k]++'
-vx --json machine list | jq -r '.machines|length'
+vx --json machine list | jq -r '"\([.machines[]|select(.phase=="running")]|length) of \(.machines|length) still running"'

@@ -26,6 +26,8 @@ struct State {
     gone: Instant,
     room_mib: u64,
     mib_s: f64,
+    /// What part of its share a move makes use of. The rest is memory sent again because it was written to.
+    moves_use: f64,
     busy: usize,
     /// More moves than this at once never end.
     chokes_above: usize,
@@ -57,6 +59,7 @@ impl Fake {
             gone: Instant::now() + Duration::from_secs(notice),
             room_mib: u64::MAX,
             mib_s: 400.0,
+            moves_use: 1.0,
             busy: 0,
             chokes_above: 8,
             stubborn: Vec::new(),
@@ -74,7 +77,7 @@ impl Fake {
     }
 
     /// Sends a machine's memory in pieces, at its part of the bandwidth. False when the server was gone by then.
-    async fn send(&self, id: &str) -> bool {
+    async fn send(&self, id: &str, use_of_it: f64) -> bool {
         self.0.lock().unwrap().busy += 1;
         let mut left = self.memory(id) as f64;
         while left > 0.0 {
@@ -82,7 +85,7 @@ impl Fake {
                 let state = self.0.lock().unwrap();
                 state.mib_s / state.busy as f64
             };
-            left -= part * 0.05;
+            left -= part * use_of_it * 0.05;
             sleep(Duration::from_millis(50)).await;
         }
         let mut state = self.0.lock().unwrap();
@@ -135,7 +138,8 @@ impl Cluster for Fake {
         if stuck {
             std::future::pending::<()>().await;
         }
-        if self.send(id).await {
+        let moves_use = self.0.lock().unwrap().moves_use;
+        if self.send(id, moves_use).await {
             self.put(id, Whereabouts::On("w1".into()));
         }
         Did::Done
@@ -155,7 +159,7 @@ impl Cluster for Fake {
             return Did::Not("the pool did not answer".into());
         }
         sleep(Duration::from_millis(300)).await;
-        if self.send(id).await {
+        if self.send(id, 1.0).await {
             self.put(id, Whereabouts::Asleep);
         }
         Did::Done
@@ -222,10 +226,10 @@ async fn what_cannot_be_moved_in_time_sleeps_and_wakes_elsewhere() {
 
 #[tokio::test(start_paused = true)]
 async fn a_server_slower_than_we_were_told_is_noticed() {
-    // It saves 160 MiB/s and not 400. Half of the machines are to sleep, so that this shows early.
+    // It saves 160 MiB/s and not 400, and moves are slower still. The four that are to sleep show it early.
     let fake = Fake::new(&[256; 14], 30).with(|state| {
-        state.mib_s = 160.0;
-        for n in 0..7 {
+        (state.mib_s, state.moves_use) = (160.0, 0.2);
+        for n in 0..4 {
             state.machines.get_mut(&format!("m{n:03}")).unwrap().0.only_sleep = true;
         }
     });

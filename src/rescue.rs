@@ -193,7 +193,7 @@ pub async fn rescue<C: Cluster>(
     let (mut first_move, mut sent_mib) = (None, 0);
     // Never taken for faster than we were told, only for slower: a server is slow on just the day it is taken back.
     let mut save_mib_s = settings.save_mib_s;
-    let (mut first_save, mut saved_mib) = (None, 0);
+    let (mut saved_mib, mut saved_for, mut saving_since) = (0, Duration::ZERO, None);
     let mut moved = 0;
 
     loop {
@@ -269,7 +269,7 @@ pub async fn rescue<C: Cluster>(
         while saving.len() < settings.sleeps_at_once {
             let Some(one) = to_sleep.pop_front() else { break };
             saving.insert(one.id.clone(), one.carries_mib());
-            first_save.get_or_insert(now);
+            saving_since.get_or_insert(now);
             let cluster = cluster.clone();
             under_way.spawn(async move {
                 let from = Instant::now();
@@ -338,16 +338,18 @@ pub async fn rescue<C: Cluster>(
             }
             Some(Ok(Over::Sleep(one, took, did))) => {
                 saving.remove(&one.id);
+                // Only the time in which something was being saved counts.
+                let busy_for = saved_for + saving_since.map_or(Duration::ZERO, |since: Instant| since.elapsed());
+                if saving.is_empty() {
+                    (saved_for, saving_since) = (busy_for, None);
+                }
                 match did {
                     Did::Done => {
                         // They are saved side by side and end together, so what is under way counts for half.
                         saved_mib += one.carries_mib();
-                        if let Some(first) = first_save {
-                            let so_far = saved_mib as f64 + saving.values().sum::<u64>() as f64 / 2.0;
-                            save_mib_s = settings
-                                .save_mib_s
-                                .min(so_far / first.elapsed().as_secs_f64().max(0.001));
-                        }
+                        let so_far = saved_mib as f64 + saving.values().sum::<u64>() as f64 / 2.0;
+                        let sending_for = busy_for.saturating_sub(settings.save_overhead).as_secs_f64();
+                        save_mib_s = settings.save_mib_s.min(so_far / sending_for.max(0.001));
                         say(
                             at.as_secs_f64(),
                             Event::Slept {
