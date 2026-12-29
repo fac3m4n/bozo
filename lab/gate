@@ -1,0 +1,115 @@
+#!/bin/bash
+# The question everything else rests on: when a server gets NOTICE seconds, how many of its machines
+# are running elsewhere, with their memory, once it is gone?
+#
+#   lab/gate WAY [NOTICE] [MACHINES] [BALLAST_MIB]      (30 s, 22 machines, 64 MiB of random memory each)
+#
+# WAY: drain      vx node drain, as virtax does it today
+#      move       every machine moved live, all at once
+#      hibernate  every machine hibernated at once, each woken elsewhere as soon as it is in the pool
+#      move:N, hibernate:N   the same, N at a time, the next one started as soon as one is done
+#
+# Each machine draws a token at its start and counts, both in memory only. The worker w0 is killed at the
+# deadline (qemu gets SIGKILL). A machine survived when it runs on another worker, says the same token and
+# goes on counting. One JSON line a run goes to standard output.
+set -uo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+host=$here/host; [[ -x $host ]] || host=$here/lab
+eval "$("$here/cluster" env)"
+
+way=${1:?drain, move or hibernate} notice=${2:-30} count=${3:-22} ballast=${4:-64}
+from=w0
+notes=$(mktemp -d /tmp/gate.XXXXXX)
+say() { echo "gate: $*" >&2; }
+now() { date +%s.%N; }
+since() { echo "$(now) - $1" | bc; }
+machines() { vx --json machine list | jq -r "$1"; }
+alive() { [[ $(vx --json node list | jq -r ".members[] | select(.name == \"$1\") | .health") == alive ]]; }
+
+clean() {
+    "$host" start "$from" 2> /dev/null
+    for _ in $(seq 90); do alive "$from" && break; sleep 1; done
+    vx node undrain "$from" > /dev/null 2>&1; vx node include "$from" > /dev/null 2>&1
+    local id
+    for _ in 1 2 3 4 5 6; do
+        for id in $(machines '.machines[].id'); do
+            { vx machine stop "$id" --force --wait; vx machine remove "$id" --disks all; } > /dev/null 2>&1 &
+        done
+        wait
+        [[ -z $(machines '.machines[].id') ]] && return
+        sleep 3
+    done
+    say "some machines are still there"; exit 1
+}
+
+make() {
+    local net base n
+    net=$(vx --json network list | jq -r '.networks[] | select(.name == "gate") | .id' | head -1)
+    [[ -n $net ]] || net=$(vx --json network create --name gate | jq -r .id)
+    base=$(vx --json disk list | jq -r '.disks[] | select(.name == "gate-base") | .id' | head -1)
+    if [[ -z $base ]]; then
+        base=$(vx --json disk from-image mirror.gcr.io/library/busybox:1.37 --name gate-base | jq -r .id)
+        vx disk wait "$base" > /dev/null 2>&1
+    fi
+    for n in $(seq "$count"); do
+        (
+            disk=$(vx --json disk copy "$base" --name "g$n" | jq -r .id)
+            vx machine create "$disk" --name "g$n" --memory 256M --on "$from" --net "eth0=$net" --wait -- sh -c \
+                "cat /proc/sys/kernel/random/uuid > /dev/shm/token; dd if=/dev/urandom of=/dev/shm/b bs=1M count=$ballast 2> /dev/null; n=0; while :; do n=\$((n+1)); echo \$n > /dev/shm/n; sleep 0.2; done"
+        ) > "$notes/make.$n" 2>&1 &
+        (( n % 4 )) || wait
+    done
+    wait
+    [[ $(machines "[.machines[] | select(.on == \"$from\" and .phase == \"running\")] | length") == "$count" ]] \
+        || { say "not every machine runs: see $notes"; cat "$notes"/make.* | tail -5 >&2; exit 1; }
+    sleep 5
+    for id in $(machines '.machines[].id'); do
+        vx machine exec "$id" -- cat /dev/shm/token /dev/shm/n > "$notes/before.$id" 2> /dev/null &
+    done
+    wait
+}
+
+leave() {
+    local id at_once=$count
+    [[ $way == *:* ]] && at_once=${way#*:}
+    case ${way%%:*} in
+        drain) vx node drain "$from" > /dev/null 2>&1 ;;
+        move)
+            vx node exclude "$from" > /dev/null 2>&1
+            machines '.machines[].id' | xargs -P "$at_once" -I{} sh -c "vx machine move {} --wait > $notes/leave.{} 2>&1" & ;;
+        hibernate)
+            vx node exclude "$from" > /dev/null 2>&1
+            machines '.machines[].id' | xargs -P "$at_once" -I{} sh -c \
+                "{ vx machine hibernate {} --wait && vx machine wake {} --wait; } > $notes/leave.{} 2>&1" & ;;
+        *) say "no such way: $way"; exit 2 ;;
+    esac
+}
+
+clean
+say "$count machines on $from, each with $ballast MiB of random memory"
+make
+say "notice: $notice s"
+begun=$(now) left_all=null
+leave
+while (( $(echo "$(since "$begun") < $notice" | bc) )); do
+    left=$(machines "[.machines[] | select(.on == \"$from\")] | length")
+    printf '%s %s\n' "$(since "$begun")" "$left" >> "$notes/left"
+    if [[ $left == 0 && $left_all == null ]]; then left_all=$(since "$begun"); fi
+    sleep 0.5
+done
+"$host" kill "$from"
+at_kill=$(tail -1 "$notes/left" | cut -d' ' -f2)
+sleep 8
+survived=0
+for id in $(machines ".machines[] | select(.on != null and .on != \"$from\") | .id"); do
+    first=$(timeout 10 vx machine exec "$id" -- cat /dev/shm/token /dev/shm/n 2> /dev/null)
+    [[ -n $first && $(head -1 <<< "$first") == $(head -1 "$notes/before.$id") ]] || continue
+    sleep 0.5
+    second=$(timeout 10 vx machine exec "$id" -- cat /dev/shm/n 2> /dev/null)
+    (( ${second:-0} > $(sed -n 2p <<< "$first") )) && survived=$((survived + 1))
+done
+steal=$(vmstat 1 2 | tail -1 | awk '{print $17}')
+jq -nc --arg way "$way" --argjson notice "$notice" --argjson machines "$count" --argjson ballast "$ballast" \
+    --argjson survived "$survived" --argjson left "$at_kill" --argjson empty "$(sed 's/^\./0./' <<< "$left_all")" --argjson steal "${steal:-0}" \
+    '{way: $way, notice_s: $notice, machines: $machines, ballast_mib: $ballast, survived: $survived, on_server_at_deadline: $left, empty_after_s: $empty, steal: $steal, virtax: "0.1.25"}'
+say "how many were left, second by second: $notes/left"

@@ -51,7 +51,6 @@ cat > /etc/netplan/90-ingress.yaml <<NET
 network: {version: 2, ethernets: {eth0: {addresses: [$subnet.11/24]}}}
 NET
 chmod 600 /etc/netplan/90-ingress.yaml
-[ -f /var/lib/pool.img ] || truncate -s 512G /var/lib/pool.img
 cat > /usr/local/sbin/lab-pool <<'POOL'
 #!/bin/sh
 set -eu
@@ -61,9 +60,8 @@ mountpoint -q /sys/kernel/config || mount -t configfs none /sys/kernel/config
 [ -e \$config/ports/1/subsystems/$subsystem ] && exit 0
 mkdir -p \$config/subsystems/$subsystem/namespaces/1 \$config/ports/1
 echo 1 > \$config/subsystems/$subsystem/attr_allow_any_host
-printf %s /var/lib/pool.img > \$config/subsystems/$subsystem/namespaces/1/device_path
+printf %s /dev/disk/by-id/virtio-pool > \$config/subsystems/$subsystem/namespaces/1/device_path
 echo $(cat "$cluster/nguid") > \$config/subsystems/$subsystem/namespaces/1/device_nguid
-echo 1 > \$config/subsystems/$subsystem/namespaces/1/buffered_io
 echo 1 > \$config/subsystems/$subsystem/namespaces/1/enable
 echo tcp > \$config/ports/1/addr_trtype; echo ipv4 > \$config/ports/1/addr_adrfam
 echo $subnet.10 > \$config/ports/1/addr_traddr; echo 4420 > \$config/ports/1/addr_trsvcid

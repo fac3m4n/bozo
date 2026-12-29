@@ -7,7 +7,7 @@
 #   lab/host start NAME  start a VM again
 #   lab/host status      which VMs run, and which answer SSH
 #   lab/host down        end every VM and take the network away (the disks stay)
-#   lab/host wipe        down, and remove the disks
+#   lab/host wipe        down, and remove the disks, the pool and the cluster's state
 #
 # The VMs' machines are three levels of virtualization deep on a cloud server: times here are
 # good for comparing one way with another on the same server, not as absolute numbers.
@@ -96,14 +96,23 @@ start() { # NAME
     local name=$1 at cpus memory; at=$(field "$name" 2); cpus=$(field "$name" 3); memory=$(field "$name" 4)
     if systemctl is-active -q "lab-$name"; then say "$name runs already"; return; fi
     sudo systemctl reset-failed "lab-$name" 2> /dev/null || true
+    # The pool is a block device of its own. A file inside ctl, served with buffered_io, failed reads under load.
+    local pool=()
+    if [[ $name == ctl ]]; then
+        [[ -f $lab/pool.raw ]] || truncate -s 512G "$lab/pool.raw"
+        pool=(-drive "file=$lab/pool.raw,if=none,id=pool,format=raw,cache=none,aio=native,discard=unmap"
+            -device "virtio-blk-pci,drive=pool,serial=pool")
+    fi
     ip link show "vxlab-$name" > /dev/null 2>&1 || sudo ip tuntap add "vxlab-$name" mode tap
     sudo ip link set "vxlab-$name" master "$bridge" up
     sudo systemd-run -q --unit="lab-$name" qemu-system-x86_64 \
         -name "$name" -machine q35,accel=kvm -cpu "${cpu[$name]:-host}" -smp "$cpus" -m "$memory" \
-        -drive "file=$lab/$name.qcow2,if=virtio,cache=writeback,discard=unmap" \
+        -drive "file=$lab/$name.qcow2,if=none,id=root,cache=writeback,discard=unmap" \
+        -device virtio-blk-pci,drive=root,bootindex=1 \
         -drive "file=$lab/$name.seed,if=virtio,format=raw,readonly=on" \
         -netdev "tap,id=n0,ifname=vxlab-$name,script=no,downscript=no" \
         -device "virtio-net-pci,netdev=n0,mac=52:54:00:77:00:$at" \
+        "${pool[@]}" \
         -display none -serial "file:$lab/$name.log" -monitor none
     say "$name started"
 }
@@ -119,7 +128,7 @@ case "${1:-}" in
         [[ -f $lab/key ]] || ssh-keygen -q -t ed25519 -N '' -f "$lab/key"
         for name in $(names); do disk "$name"; start "$name"; done
         for name in $(names); do
-            for _ in $(seq 120); do answers "$name" && break; sleep 2; done
+            for _ in $(seq 40); do answers "$name" && break; sleep 2; done
             answers "$name" || { say "$name does not answer: see $lab/$name.log"; exit 1; }
             say "$name answers"
         done
@@ -137,7 +146,7 @@ case "${1:-}" in
             sudo ip link del "vxlab-$name" 2> /dev/null || true
         done
         sudo ip link del "$bridge" 2> /dev/null || true
-        if [[ $1 == wipe ]]; then for name in $(names); do rm -f "$lab/$name".{qcow2,seed,user,net,log}; done; fi
+        if [[ $1 == wipe ]]; then rm -rf "$lab/pool.raw" "$lab/cluster"; for name in $(names); do rm -f "$lab/$name".{qcow2,seed,user,net,log}; done; fi
         ;;
     *) sed -n '5,10p' "$0" >&2; exit 2 ;;
 esac
