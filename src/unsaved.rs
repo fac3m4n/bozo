@@ -1,0 +1,128 @@
+//! What each machine on this server has written since its memory was last kept, as Virtax's kernel module counts it.
+//!
+//! A machine's memory is a chain of layers. Every write goes to the top one, and a point or a hibernation freezes that
+//! one and starts another. So the size of the top layer is what a hibernation would still have to save, to the page.
+//! Virtax does not tell it anywhere else.
+//!
+//! The layout is that of `worker/kernel/c/abi.h` in Virtax, "GPL-2.0-only OR MIT", used here under MIT. Copyright (c)
+//! 2026 Azin Tech Operating Company B.V. See LICENSE-virtax-abi.
+
+use std::collections::BTreeMap;
+
+/// The number of the module's interface that this was written for.
+#[cfg(target_os = "linux")]
+const ABI: &str = "2";
+
+/// MiB for each machine by its id. An error when the module is not there, is not ours to ask, or speaks another ABI.
+#[cfg(target_os = "linux")]
+#[allow(unsafe_code)]
+pub fn unsaved() -> anyhow::Result<BTreeMap<String, u64>> {
+    use std::os::fd::AsRawFd;
+
+    use anyhow::Context;
+
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct Listed {
+        region: [u8; 64],
+        own: [u8; 64],
+        memory: [u8; 64],
+        size: u64,
+        held: u64,
+        away: u64,
+        taken: u32,
+        mapped: u32,
+    }
+    #[repr(C)]
+    struct Regions {
+        entries: u64,
+        capacity: u64,
+        from: u64,
+        count: u64,
+        total: u64,
+    }
+    const NOTHING: Listed = Listed {
+        region: [0; 64],
+        own: [0; 64],
+        memory: [0; 64],
+        size: 0,
+        held: 0,
+        away: 0,
+        taken: 0,
+        mapped: 0,
+    };
+    // _IOWR('x', 16, struct regions)
+    const LIST: u64 = (3 << 30) | ((size_of::<Regions>() as u64) << 16) | ((b'x' as u64) << 8) | 16;
+
+    let abi = std::fs::read_to_string("/sys/module/virtax_host/parameters/abi")
+        .context("Virtax's kernel module is not on this host")?;
+    anyhow::ensure!(
+        abi.trim() == ABI,
+        "Virtax's kernel module speaks ABI {}, not {ABI}",
+        abi.trim()
+    );
+    let control = std::fs::File::options()
+        .read(true)
+        .write(true)
+        .open("/dev/virtax-control")
+        .context("opening /dev/virtax-control")?;
+    let mut entries = vec![NOTHING; 1024];
+    let mut pages: BTreeMap<String, u64> = BTreeMap::new();
+    let mut from = 0;
+    loop {
+        let mut asked = Regions {
+            entries: entries.as_mut_ptr() as u64,
+            capacity: entries.len() as u64,
+            from,
+            count: 0,
+            total: 0,
+        };
+        // SAFETY: this is the call's own struct, of the ABI checked above. It points at `entries`, which has room for
+        // `capacity` of them, and both outlive the call. Every bit pattern is a valid `Listed`.
+        let answer = unsafe { libc::ioctl(control.as_raw_fd(), LIST as _, &raw mut asked) };
+        if answer < 0 {
+            return Err(std::io::Error::last_os_error()).context("asking Virtax's kernel module for its regions");
+        }
+        let count = asked.count.min(entries.len() as u64);
+        for one in &entries[..count as usize] {
+            if let Some(machine) = machine_of(&one.own) {
+                // What was put away on the server's own disk goes with the server too.
+                *pages.entry(machine).or_default() += one.held + one.away;
+            }
+        }
+        from += count;
+        if count == 0 || from >= asked.total {
+            break;
+        }
+    }
+    // Virtax's pages are of 4 KiB on x86-64 and arm64.
+    Ok(pages.into_iter().map(|(id, pages)| (id, pages.div_ceil(256))).collect())
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn unsaved() -> anyhow::Result<BTreeMap<String, u64>> {
+    anyhow::bail!("only a worker can say what is unsaved")
+}
+
+/// A machine's own layer is named after it: `mch_4e6a7d2cf02b0871073c.18f5b9f4d1542507`.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn machine_of(layer: &[u8]) -> Option<String> {
+    let end = layer.iter().position(|byte| *byte == 0).unwrap_or(layer.len());
+    let (machine, _) = std::str::from_utf8(&layer[..end]).ok()?.rsplit_once('.')?;
+    (!machine.is_empty()).then(|| machine.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::machine_of;
+
+    #[test]
+    fn a_layer_says_whose_it_is() {
+        let mut name = [0; 64];
+        name[..15].copy_from_slice(b"mch_4e6a.18f5b9");
+        assert_eq!(machine_of(&name).as_deref(), Some("mch_4e6a"));
+        assert_eq!(machine_of(b"region-137\0\0"), None);
+        assert_eq!(machine_of(&[0; 64]), None);
+        assert_eq!(machine_of(&[0xff; 64]), None);
+    }
+}

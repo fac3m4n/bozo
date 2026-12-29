@@ -144,6 +144,8 @@ pub struct Report {
     pub clear_after_s: Option<f64>,
 }
 
+const TELLS_SPEED_MIB: f64 = 256.0;
+
 enum Over {
     Move(Subject, Duration, Did),
     Sleep(Subject, Duration, Did),
@@ -197,12 +199,19 @@ pub async fn rescue<C: Cluster>(
     let mut moved = 0;
 
     loop {
+        // On the server itself it is known what every machine has not saved, and that grows until it is hibernated.
+        // Elsewhere all that a machine uses is counted.
+        let unsaved = cluster.unsaved().await;
+        let left_mib = |one: &Subject| {
+            let known = unsaved.as_ref().and_then(|unsaved| unsaved.get(&one.id));
+            known.map_or(one.carries_mib(), |&mib| mib.clamp(1, one.memory_mib.max(1)))
+        };
         let now = Instant::now();
         if now >= deadline {
             break;
         }
         // All that would have to be saved if every move under way failed at once.
-        let at_risk: u64 = waiting.iter().chain(&to_sleep).map(Subject::carries_mib).sum::<u64>()
+        let at_risk: u64 = waiting.iter().chain(&to_sleep).map(left_mib).sum::<u64>()
             + moving.values().sum::<u64>()
             + saving.values().sum::<u64>();
         let sleep_at = deadline
@@ -266,9 +275,14 @@ pub async fn rescue<C: Cluster>(
                 .min()
                 .unwrap_or(sleep_at)
         };
+        let look_again = if unsaved.is_some() {
+            look_again.min(now + Duration::from_millis(500))
+        } else {
+            look_again
+        };
         while saving.len() < settings.sleeps_at_once {
             let Some(one) = to_sleep.pop_front() else { break };
-            saving.insert(one.id.clone(), one.carries_mib());
+            saving.insert(one.id.clone(), left_mib(&one));
             saving_since.get_or_insert(now);
             let cluster = cluster.clone();
             under_way.spawn(async move {
@@ -337,7 +351,7 @@ pub async fn rescue<C: Cluster>(
                 }
             }
             Some(Ok(Over::Sleep(one, took, did))) => {
-                saving.remove(&one.id);
+                let mib = saving.remove(&one.id).unwrap_or(0);
                 // Only the time in which something was being saved counts.
                 let busy_for = saved_for + saving_since.map_or(Duration::ZERO, |since: Instant| since.elapsed());
                 if saving.is_empty() {
@@ -346,10 +360,13 @@ pub async fn rescue<C: Cluster>(
                 match did {
                     Did::Done => {
                         // They are saved side by side and end together, so what is under way counts for half.
-                        saved_mib += one.carries_mib();
+                        saved_mib += mib;
                         let so_far = saved_mib as f64 + saving.values().sum::<u64>() as f64 / 2.0;
                         let sending_for = busy_for.saturating_sub(settings.save_overhead).as_secs_f64();
-                        save_mib_s = settings.save_mib_s.min(so_far / sending_for.max(0.001));
+                        // A little memory says more about the overhead than about the way to the pool.
+                        if so_far >= TELLS_SPEED_MIB {
+                            save_mib_s = settings.save_mib_s.min(so_far / sending_for.max(0.001));
+                        }
                         say(
                             at.as_secs_f64(),
                             Event::Slept {

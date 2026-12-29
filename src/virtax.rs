@@ -1,10 +1,12 @@
 //! A real cluster, through Virtax's own SDK.
 
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use anyhow::Context;
 use tokio_stream::StreamExt;
-use virtax::{Arrival, Client, Error, Health, Machine, Member, Membership, Phase, Placement};
+use virtax::{Arrival, Client, Error, Health, Machine, Member, Membership, Phase, Placement, PointState};
 
 use crate::cluster::{Cluster, Did, Load, Subject, Whereabouts};
 
@@ -14,16 +16,85 @@ pub const LABEL: &str = "bozo";
 /// The label of a machine that bozo hibernated and that is to be woken: the worker it had to leave.
 pub const MARK: &str = "bozo.wake";
 
+/// The label of a point that bozo took ahead of a notice, and that it removes when a later one is ready.
+pub const AHEAD: &str = "bozo.ahead";
+
+/// What of a machine is on its way to the pool, in MiB, by the machine's id.
+type OnItsWay = Arc<Mutex<BTreeMap<String, u64>>>;
+
 #[derive(Clone, Debug)]
 pub struct Virtax {
     client: Client,
+    /// There when this program runs on a worker, as root: then it knows what the machines there have not saved.
+    here: Option<OnItsWay>,
 }
 
 impl Virtax {
     /// Connects as `vx` does, from `VIRTAX_API` and `VIRTAX_API_KEY`.
     pub async fn from_env() -> anyhow::Result<Self> {
         let client = Client::from_env().await.context("connecting to Virtax's control API")?;
-        Ok(Self { client })
+        Ok(Self { client, here: None })
+    }
+
+    /// The same on a worker, where Virtax's kernel module can be asked. Says why when it cannot.
+    pub fn on_a_worker(mut self) -> anyhow::Result<Self> {
+        crate::unsaved::unsaved()?;
+        self.here = Some(OnItsWay::default());
+        Ok(self)
+    }
+
+    /// Takes a point of a machine ahead of a notice, and ends once it is in the pool. Says how long that took.
+    pub async fn keep(&self, id: &str, mib: u64) -> anyhow::Result<Duration> {
+        let on_its_way = |mib: Option<u64>| {
+            if let Some(here) = &self.here {
+                let mut here = here.lock().unwrap_or_else(PoisonError::into_inner);
+                match mib {
+                    Some(mib) => here.insert(id.to_owned(), mib),
+                    None => here.remove(id),
+                };
+            }
+        };
+        // The kernel counts nothing of it any more the moment the point is taken, and it is not in the pool for a
+        // while yet. Should this be given up half way, it stays counted: too much is safer than too little.
+        on_its_way(Some(mib));
+        let from = Instant::now();
+        let point = self.client.machine(id).capture().label(AHEAD, "").wait().await?;
+        if let PointState::Failed { why } = point.state {
+            anyhow::bail!("{why}");
+        }
+        on_its_way(None);
+        Ok(from.elapsed())
+    }
+
+    /// Removes the points taken ahead that no machine needs: all but the last that is ready, and all of a machine
+    /// that does not run any more. What a machine keeps of them is Virtax's to know.
+    pub async fn tidy(&self) -> anyhow::Result<()> {
+        let mut of: BTreeMap<String, Vec<virtax::Point>> = BTreeMap::new();
+        for point in self.client.points().list().await? {
+            if point.labels.contains_key(AHEAD) {
+                of.entry(point.of.to_string()).or_default().push(point);
+            }
+        }
+        if of.is_empty() {
+            return Ok(());
+        }
+        let machines = self.client.machines().list().await?;
+        for (id, mut points) in of {
+            let runs = machines
+                .iter()
+                .any(|one| one.id.to_string() == id && matches!(one.phase, Phase::Running | Phase::Paused));
+            points.sort_by_key(|point| point.made);
+            let last_ready = points
+                .iter()
+                .rposition(|point| matches!(point.state, PointState::Ready));
+            for (n, point) in points.iter().enumerate() {
+                let failed = matches!(point.state, PointState::Failed { .. });
+                if !runs || failed || last_ready.is_some_and(|last| n < last) {
+                    self.client.point(&point.id).remove().await?;
+                }
+            }
+        }
+        Ok(())
     }
 }
 
@@ -216,6 +287,17 @@ impl Cluster for Virtax {
             used_mib: one.memory_mib.saturating_sub(free),
             processors: after.saturating_sub(before) as f64 / 100.0 / from.elapsed().as_secs_f64(),
         })
+    }
+
+    async fn unsaved(&self) -> Option<BTreeMap<String, u64>> {
+        let here = self.here.as_ref()?;
+        let mut unsaved = crate::unsaved::unsaved().ok()?;
+        for (id, mib) in here.lock().unwrap_or_else(PoisonError::into_inner).iter() {
+            if let Some(own) = unsaved.get_mut(id) {
+                *own += mib;
+            }
+        }
+        Some(unsaved)
     }
 
     async fn move_away(&self, id: &str) -> Did {

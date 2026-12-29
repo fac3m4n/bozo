@@ -35,6 +35,8 @@ struct State {
     stubborn: Vec<String>,
     /// How many hibernations fail before one works.
     sleep_fails: usize,
+    /// What of each machine is in the pool already, when the rescue runs where that is known.
+    kept: Option<u64>,
 }
 
 impl Fake {
@@ -64,6 +66,7 @@ impl Fake {
             chokes_above: 8,
             stubborn: Vec::new(),
             sleep_fails: 0,
+            kept: None,
         })))
     }
 
@@ -77,9 +80,9 @@ impl Fake {
     }
 
     /// Sends a machine's memory in pieces, at its part of the bandwidth. False when the server was gone by then.
-    async fn send(&self, id: &str, use_of_it: f64) -> bool {
+    async fn send(&self, mib: u64, use_of_it: f64) -> bool {
         self.0.lock().unwrap().busy += 1;
-        let mut left = self.memory(id) as f64;
+        let mut left = mib as f64;
         while left > 0.0 {
             let part = {
                 let state = self.0.lock().unwrap();
@@ -122,6 +125,18 @@ impl Cluster for Fake {
         self.0.lock().unwrap().machines[&one.id].0.load
     }
 
+    async fn unsaved(&self) -> Option<BTreeMap<String, u64>> {
+        let state = self.0.lock().unwrap();
+        let kept = state.kept?;
+        Some(
+            state
+                .machines
+                .iter()
+                .map(|(id, (one, _))| (id.clone(), one.memory_mib - kept))
+                .collect(),
+        )
+    }
+
     async fn move_away(&self, id: &str) -> Did {
         if self.stopped(id) {
             return Did::Gone;
@@ -139,7 +154,7 @@ impl Cluster for Fake {
             std::future::pending::<()>().await;
         }
         let moves_use = self.0.lock().unwrap().moves_use;
-        if self.send(id, moves_use).await {
+        if self.send(memory, moves_use).await {
             self.put(id, Whereabouts::On("w1".into()));
         }
         Did::Done
@@ -159,7 +174,8 @@ impl Cluster for Fake {
             return Did::Not("the pool did not answer".into());
         }
         sleep(Duration::from_millis(300)).await;
-        if self.send(id, 1.0).await {
+        let left = self.memory(id) - self.0.lock().unwrap().kept.unwrap_or(0);
+        if self.send(left, 1.0).await {
             self.put(id, Whereabouts::Asleep);
         }
         Did::Done
@@ -237,6 +253,23 @@ async fn a_server_slower_than_we_were_told_is_noticed() {
     settings.save_mib_s = 400.0;
     let report = rescue(&fake, "w0", &settings, |_, _| {}).await.unwrap();
     assert!(report.lost.is_empty(), "{report:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn what_was_saved_ahead_leaves_time_to_move() {
+    // 30 s at 100 MiB/s are enough for none of it all, and for all that is not saved yet.
+    let fake = |kept| {
+        Fake::new(&[1024; 6], 30).with(|state| {
+            state.mib_s = 100.0;
+            state.kept = kept;
+        })
+    };
+    let mut settings = Settings::new(Duration::from_secs(30));
+    settings.save_mib_s = 100.0;
+    let without = rescue(&fake(None), "w0", &settings, |_, _| {}).await.unwrap();
+    assert!(without.lost.len() >= 4, "{without:?}");
+    let with = rescue(&fake(Some(900)), "w0", &settings, |_, _| {}).await.unwrap();
+    assert!(with.lost.is_empty(), "{with:?}");
 }
 
 #[tokio::test(start_paused = true)]

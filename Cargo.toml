@@ -11,6 +11,7 @@ publish = false
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 humantime = "2"
+libc = "0.2"
 reqwest = { version = "0.12", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -23,7 +24,8 @@ virtax = "=0.1.26"
 tokio = { version = "1", features = ["io-util", "net", "test-util"] }
 
 [lints.rust]
-unsafe_code = "forbid"
+# One call to Virtax's kernel module, in src/unsaved.rs.
+unsafe_code = "deny"
 
 [profile.release]
 strip = true

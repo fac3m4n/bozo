@@ -1,5 +1,6 @@
 //! What a rescue needs of a cluster, and nothing more.
 
+use std::collections::BTreeMap;
 use std::future::Future;
 
 use serde::Serialize;
@@ -71,6 +72,9 @@ pub trait Cluster: Clone + Send + Sync + 'static {
     fn machines_on(&self, worker: &str) -> impl Future<Output = anyhow::Result<Vec<Subject>>> + Send;
     /// How a machine is doing, over a second or so. None when it does not say.
     fn load(&self, one: &Subject) -> impl Future<Output = Option<Load>> + Send;
+    /// What each machine on this server has not saved yet, in MiB: what a hibernation of it would have to carry.
+    /// None where that is not known, as it is only on the server itself.
+    fn unsaved(&self) -> impl Future<Output = Option<BTreeMap<String, u64>>> + Send;
     /// Moves a machine live. Once Virtax has agreed to a move, only stopping the machine ends it early, so this is
     /// a commitment: the machine can be neither hibernated nor paused until the move is over.
     fn move_away(&self, id: &str) -> impl Future<Output = Did> + Send;
