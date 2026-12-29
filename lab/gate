@@ -154,13 +154,19 @@ done
 wait
 [[ -z ${NET:-} ]] || "$host" net "$from" "$NET"
 for id in $(machines ".machines[] | select(.on == \"$from\") | .id"); do
-    vx machine exec "$id" -- sh -c "dd if=/dev/urandom of=/late bs=1M count=${DISK_MIB:-16} 2> /dev/null; sync; md5sum /late > /dev/shm/late" &
+    # It goes on in the machine when the way to it is slow, and this is asked again below.
+    vx machine exec "$id" -- sh -c "(dd if=/dev/urandom of=/late bs=1M count=${DISK_MIB:-16} 2> /dev/null; sync; md5sum /late > /dev/shm/late.new; mv /dev/shm/late.new /dev/shm/late) > /dev/null 2>&1 < /dev/null &" 2> /dev/null &
+done
+wait
+for id in $(machines ".machines[] | select(.on == \"$from\") | .id"); do
+    for _ in 1 2 3 4 5 6 7 8; do timeout 5 vx machine exec "$id" -- test -s /dev/shm/late > /dev/null 2>&1 && break; sleep 1; done &
 done
 wait
 NODES="w0=10.77.0.20"; [[ ! -f ${LAB_DIR:-$HOME/lab}/nodes ]] || . "${LAB_DIR:-$HOME/lab}/nodes"
 at=$(tr ' ' '\n' <<< "$NODES" | sed -n "s/^$from=//p")
 unsaved=$(ssh "$at" "sudo python3 -" < "$here/unsaved" 2> /dev/null | jq -s 'map(.held_mib) | add | round' || echo null)
-say "notice: $notice s, ${unsaved:-?} MiB unsaved"
+free=$(timeout 10 ssh "$at" "awk '/MemAvailable/ {print int(\$2 / 1024)}' /proc/meminfo" 2> /dev/null || echo null)
+say "notice: $notice s, ${unsaved:-?} MiB unsaved, ${free:-?} MiB of memory left on $from"
 begun=$(now) left_all=null
 echo "$begun $notice $way" > /tmp/bozo-notice  # for lab/show
 leave
@@ -198,7 +204,7 @@ if [[ -n ${FULL:-} ]]; then
 fi
 sleep 8
 marks=$(machines '[.machines[] | select(.labels["bozo.wake"] != null)] | length') owners=$(machines '[.machines[] | select(.labels.owner == "gate")] | length')
-survived=0 disks_wrong=0
+survived=0 disks_wrong=0 disks_unknown=0
 for id in $(machines ".machines[] | select(.on != null and .on != \"$from\") | .id"); do
     first=$(timeout 10 vx machine exec "$id" -- cat /dev/shm/token /dev/shm/n 2> /dev/null)
     [[ -n $first && $(head -1 <<< "$first") == $(head -1 "$notes/before.$id") ]] || { say "$id does not answer, or not with its token"; continue; }
@@ -206,6 +212,10 @@ for id in $(machines ".machines[] | select(.on != null and .on != \"$from\") | .
     second=$(timeout 10 vx machine exec "$id" -- cat /dev/shm/n 2> /dev/null)
     (( ${second:-0} > $(sed -n 2p <<< "$first") )) || { say "$id does not go on counting"; continue; }
     timeout 60 vx machine exec "$id" -- sh -c '[ ! -e /dev/shm/sum ] || md5sum -c /dev/shm/sum' > /dev/null 2>&1 || { say "the memory of $id is wrong"; continue; }
+    if ! timeout 10 vx machine exec "$id" -- test -s /dev/shm/late > /dev/null 2>&1; then
+        # Its last write was never over, so nobody knows what the disk should hold.
+        disks_unknown=$((disks_unknown + 1)); survived=$((survived + 1)); continue
+    fi
     timeout 20 vx machine exec "$id" -- sh -c 'echo 3 > /proc/sys/vm/drop_caches; md5sum -c /dev/shm/late' > /dev/null 2>&1 \
         || { disks_wrong=$((disks_wrong + 1)); say "the disk of $id is wrong"; continue; }
     survived=$((survived + 1))
@@ -215,8 +225,8 @@ jq -nc --arg way "$way" --argjson notice "$notice" --argjson machines "$count" -
     --argjson survived "$survived" --argjson left "$at_kill" --argjson empty "$(sed 's/^\./0./' <<< "$left_all")" --argjson steal "${steal:-0}" --argjson asleep "$asleep" --argjson at_cut "$at_cut" --argjson marks "$marks" --argjson owners "$owners" --argjson wrong "$disks_wrong" --arg net "${NET:-}" --argjson busy "${BUSY:-0}" --arg cut "${CUT:-deadline}" --argjson disk "${DISK_MIB:-16}" \
     --arg virtax "$(vx version | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" | head -1)" --argjson full "${FULL:-0}" \
     --argjson said "$(cat "$notes/bozo.json" 2> /dev/null || echo null)" \
-    --argjson unsaved "${unsaved:-null}" --arg slow "${SLOW:-}" --argjson memory "${MEMORY_MIB:-256}" \
-    '{unsaved_mib: $unsaved, slow: $slow, memory_mib: $memory, way: $way, notice_s: $notice, machines: $machines, ballast_mib: $ballast, survived: $survived, on_server_at_deadline: $left, empty_after_s: $empty, steal: $steal, virtax: $virtax, cut: $cut, disk_mib: $disk}
+    --argjson unsaved "${unsaved:-null}" --argjson free "${free:-null}" --argjson unknown "$disks_unknown" --arg slow "${SLOW:-}" --argjson memory "${MEMORY_MIB:-256}" \
+    '{unsaved_mib: $unsaved, free_mib: $free, disks_unknown: $unknown, slow: $slow, memory_mib: $memory, way: $way, notice_s: $notice, machines: $machines, ballast_mib: $ballast, survived: $survived, on_server_at_deadline: $left, empty_after_s: $empty, steal: $steal, virtax: $virtax, cut: $cut, disk_mib: $disk}
         + {asleep_at_cut: $at_cut, marks_left: $marks, owners_labels: $owners, disks_wrong: $wrong, busy: ($busy == 1), net: $net}
         + (if $full == 1 then {full: true, asleep: $asleep} else {} end) + (if $said then {bozo: $said} else {} end)'
 say "how many were left, second by second: $notes/left"

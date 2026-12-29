@@ -3,6 +3,8 @@
 #
 # What a round is follows from SEED and its number alone, so that it can be done again: lab/rounds 1 SEED FIRST.
 # It ends early when the disk is nearly full, or once there is a file ~/lab/rounds/stop.
+# With a slow network there are 14 machines at most: more of them, with what they write to their disks, do not fit in
+# 60 s at 1 Gbit/s. That case is in results/rounds/lost-2-4.
 # DRY=1 only says what the rounds would be.
 # One JSON line a round goes to ~/lab/rounds/SEED.jsonl. The logs of a round that did not save every machine are kept
 # beside it. A round whose test itself failed is written down as such, and is neither a success nor a loss.
@@ -20,7 +22,7 @@ for round in $(seq "$first" $((first + rounds - 1))); do
     pick() { local -n into=$1; shift; local at=$((RANDOM % $# + 1)); into=${!at}; }
     pick count 4 9 14 18 22 24; pick notice 30 30 30 45 60; pick ballast 16 64 64 110; pick DISK_MIB 1 16 64
     export DISK_MIB FULL='''' SLEEP='' BUSY='' CUT='' NET=''
-    case $(( RANDOM % 10 )) in 0 | 1) FULL=1 ;; 2) SLEEP=1 ;; 3) BUSY=1; (( count > 14 )) && count=14; notice=60 ;; 4) NET=1gbit; notice=60 ;; esac
+    case $(( RANDOM % 10 )) in 0 | 1) FULL=1 ;; 2) SLEEP=1 ;; 3) BUSY=1; (( count > 14 )) && count=14; notice=60 ;; 4) NET=1gbit; (( count > 14 )) && count=14; notice=60 ;; esac
     [[ -n $FULL ]] || (( RANDOM % 4 )) || CUT=empty
     begun=$(date +%s)
     echo "rounds: $round: $count machines of $ballast MiB, $notice s${FULL:+, full}${SLEEP:+, sleep}${BUSY:+, busy}${NET:+, $NET}${CUT:+, cut when empty}" >&2
