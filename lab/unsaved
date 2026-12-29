@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+"""lab/unsaved: what each machine on this worker has written since its last point, as Virtax's kernel module counts it.
+
+Runs as root on a worker. The layout is that of worker/kernel/c/abi.h in Virtax (GPL-2.0-only OR MIT, used here under
+MIT, (c) 2026 Azin Tech Operating Company B.V.), ABI 2.
+"""
+import ctypes, fcntl, json, os
+
+NAME = ctypes.c_char * 64
+
+
+class Listed(ctypes.Structure):
+    _fields_ = [("region", NAME), ("own", NAME), ("memory", NAME), ("size", ctypes.c_uint64), ("held", ctypes.c_uint64),
+                ("away", ctypes.c_uint64), ("taken", ctypes.c_uint32), ("mapped", ctypes.c_uint32)]
+
+
+class Regions(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_uint64) for name in ("entries", "capacity", "start", "count", "total")]
+
+
+entries = (Listed * 4096)()
+asked = Regions(ctypes.addressof(entries), len(entries), 0, 0, 0)
+control = os.open("/dev/virtax-control", os.O_RDWR)
+fcntl.ioctl(control, (3 << 30) | (ctypes.sizeof(Regions) << 16) | (ord("x") << 8) | 16, asked)
+for one in entries[: asked.count]:
+    print(json.dumps({"region": one.region.decode(), "own": one.own.decode(), "size_mib": one.size >> 20,
+                      "held_mib": round(one.held * 4096 / 2**20, 1), "away_mib": round(one.away * 4096 / 2**20, 1)}))
