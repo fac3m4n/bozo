@@ -1,0 +1,225 @@
+//! Rescues from a server that is not there, in time that is not real.
+
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use bozo::cluster::{Cluster, Did, Subject, Whereabouts};
+use bozo::rescue::{Report, Settings, rescue};
+use tokio::time::{Instant, sleep};
+
+/// A server whose moves and saves share its bandwidth, with neighbours of so much room. It is gone at `gone`.
+#[derive(Clone)]
+struct Fake(Arc<Mutex<State>>);
+
+struct State {
+    machines: BTreeMap<String, (Subject, Whereabouts)>,
+    gone: Instant,
+    room_mib: u64,
+    mib_s: f64,
+    busy: usize,
+    /// More moves than this at once never end.
+    chokes_above: usize,
+    /// Machines whose moves never end.
+    stubborn: Vec<String>,
+    /// How many hibernations fail before one works.
+    sleep_fails: usize,
+}
+
+impl Fake {
+    fn new(memory: &[u64], notice: u64) -> Self {
+        let machines = memory
+            .iter()
+            .enumerate()
+            .map(|(n, &memory_mib)| {
+                let id = format!("m{n:03}");
+                let one = Subject { id: id.clone(), name: id.clone(), memory_mib, only_sleep: false };
+                (id, (one, Whereabouts::On("w0".into())))
+            })
+            .collect();
+        Self(Arc::new(Mutex::new(State {
+            machines,
+            gone: Instant::now() + Duration::from_secs(notice),
+            room_mib: u64::MAX,
+            mib_s: 400.0,
+            busy: 0,
+            chokes_above: 8,
+            stubborn: Vec::new(),
+            sleep_fails: 0,
+        })))
+    }
+
+    fn with(self, change: impl FnOnce(&mut State)) -> Self {
+        change(&mut self.0.lock().unwrap());
+        self
+    }
+
+    fn memory(&self, id: &str) -> u64 {
+        self.0.lock().unwrap().machines[id].0.memory_mib
+    }
+
+    /// Sends a machine's memory in pieces, at its part of the bandwidth. False when the server was gone by then.
+    async fn send(&self, id: &str) -> bool {
+        self.0.lock().unwrap().busy += 1;
+        let mut left = self.memory(id) as f64;
+        while left > 0.0 {
+            let part = { let state = self.0.lock().unwrap(); state.mib_s / state.busy as f64 };
+            left -= part * 0.05;
+            sleep(Duration::from_millis(50)).await;
+        }
+        let mut state = self.0.lock().unwrap();
+        state.busy -= 1;
+        Instant::now() < state.gone
+    }
+
+    fn put(&self, id: &str, at: Whereabouts) {
+        self.0.lock().unwrap().machines.get_mut(id).unwrap().1 = at;
+    }
+}
+
+impl Cluster for Fake {
+    async fn fence(&self, _: &str) -> anyhow::Result<()> {
+        Ok(())
+    }
+
+    async fn machines_on(&self, worker: &str) -> anyhow::Result<Vec<Subject>> {
+        let state = self.0.lock().unwrap();
+        Ok(state.machines.values().filter(|(_, at)| *at == Whereabouts::On(worker.into())).map(|(one, _)| one.clone()).collect())
+    }
+
+    async fn move_away(&self, id: &str) -> Did {
+        let memory = self.memory(id);
+        let stuck = {
+            let mut state = self.0.lock().unwrap();
+            if state.room_mib < memory {
+                return Did::NoRoom;
+            }
+            state.room_mib -= memory;
+            state.stubborn.iter().any(|one| one == id) || state.busy >= state.chokes_above
+        };
+        if stuck {
+            std::future::pending::<()>().await;
+        }
+        if self.send(id).await {
+            self.put(id, Whereabouts::On("w1".into()));
+        }
+        Did::Done
+    }
+
+    async fn sleep(&self, id: &str) -> Did {
+        let fails = {
+            let mut state = self.0.lock().unwrap();
+            let fails = state.sleep_fails > 0;
+            state.sleep_fails = state.sleep_fails.saturating_sub(1);
+            fails
+        };
+        if fails {
+            return Did::Not("the pool did not answer".into());
+        }
+        sleep(Duration::from_millis(300)).await;
+        if self.send(id).await {
+            self.put(id, Whereabouts::Asleep);
+        }
+        Did::Done
+    }
+
+    async fn wake(&self, id: &str) -> Did {
+        let memory = self.memory(id);
+        {
+            let mut state = self.0.lock().unwrap();
+            if state.room_mib < memory {
+                return Did::NoRoom;
+            }
+            state.room_mib -= memory;
+        }
+        sleep(Duration::from_millis(500)).await;
+        self.put(id, Whereabouts::On("w2".into()));
+        Did::Done
+    }
+
+    async fn whereabouts(&self, id: &str) -> anyhow::Result<Whereabouts> {
+        Ok(self.0.lock().unwrap().machines[id].1.clone())
+    }
+}
+
+async fn run(fake: &Fake, notice: u64) -> Report {
+    let mut settings = Settings::new(Duration::from_secs(notice));
+    settings.save_mib_s = 300.0;
+    rescue(fake, "w0", &settings, |_, _| {}).await.unwrap()
+}
+
+#[tokio::test(start_paused = true)]
+async fn with_time_and_room_nothing_ever_stops() {
+    let fake = Fake::new(&[256; 22], 60);
+    let report = run(&fake, 60).await;
+    assert_eq!((report.moved, report.woken, report.asleep, report.lost.len()), (22, 0, 0, 0), "{report:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn what_cannot_be_moved_in_time_sleeps_and_wakes_elsewhere() {
+    let fake = Fake::new(&[256; 30], 34);
+    let report = run(&fake, 34).await;
+    assert!(report.lost.is_empty(), "{report:?}");
+    assert_eq!(report.moved + report.woken, 30, "{report:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn full_neighbours_lose_nothing() {
+    let fake = Fake::new(&[256; 22], 40).with(|state| state.room_mib = 512);
+    let report = run(&fake, 40).await;
+    assert!(report.lost.is_empty(), "{report:?}");
+    assert_eq!((report.moved + report.woken, report.asleep), (2, 20), "{report:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_move_that_never_ends_costs_only_its_own_machine() {
+    let fake = Fake::new(&[256; 12], 40).with(|state| state.stubborn = vec!["m000".into()]);
+    let report = run(&fake, 40).await;
+    assert_eq!(report.lost, ["m000"], "{report:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn saves_that_fail_are_tried_again() {
+    let fake = Fake::new(&[256; 10], 20).with(|state| { state.sleep_fails = 7; state.room_mib = 0; });
+    let report = run(&fake, 20).await;
+    assert_eq!((report.asleep, report.lost.len()), (10, 0), "{report:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_machine_said_to_sleep_is_never_moved() {
+    let fake = Fake::new(&[256; 4], 60).with(|state| state.machines.get_mut("m002").unwrap().0.only_sleep = true);
+    let report = run(&fake, 60).await;
+    assert_eq!((report.moved, report.woken), (3, 1), "{report:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn more_than_the_notice_can_save_is_said_to_be_lost() {
+    // 400 MiB/s for 20 s is 8 GiB, and there are 16.
+    let fake = Fake::new(&[1024; 16], 20);
+    let report = run(&fake, 20).await;
+    assert!(!report.lost.is_empty());
+    assert_eq!(report.moved + report.woken + report.asleep + report.lost.len(), 16, "{report:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_empty_server_is_empty_at_once() {
+    let report = run(&Fake::new(&[], 30), 30).await;
+    assert_eq!((report.machines, report.empty_after_s), (0, Some(0.0)));
+}
+
+#[tokio::test(start_paused = true)]
+async fn nothing_is_lost_over_many_sizes_that_fit() {
+    let mut seed = 7u64;
+    for round in 0..200 {
+        let mut next = |below: u64| { seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (seed >> 33) % below };
+        let memory: Vec<u64> = (0..1 + next(30)).map(|_| 128 << next(4)).collect();
+        // Time enough to hibernate it all, by the settings' own reckoning, and from none to twice as much again.
+        let whole: u64 = memory.iter().sum();
+        let least = 2 + whole / 300 + 1;
+        let notice = (least + least / 4 + 5) + next(2 * least);
+        let room = next(2 * whole);
+        let fake = Fake::new(&memory, notice).with(|state| state.room_mib = room);
+        let report = run(&fake, notice).await;
+        assert!(report.lost.is_empty(), "round {round}: {memory:?} in {notice} s with room {room}: {report:?}");
+    }
+}

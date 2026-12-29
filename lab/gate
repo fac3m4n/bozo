@@ -9,6 +9,11 @@
 #      hibernate  every machine hibernated at once, each woken elsewhere as soon as it is in the pool
 #      move:N, hibernate:N   the same, N at a time, the next one started as soon as one is done
 #
+#      bozo       bozo rescue, told how fast the lab saves memory (SAVE_RATE, 400 MiB/s)
+#
+# FULL=1 first fills the other workers with machines of their own, so that nothing can move or wake. They are
+# removed after the server is gone, and what sleeps is woken then, to see whether its memory is right.
+#
 # Each machine draws a token at its start and counts, both in memory only. The worker w0 is killed at the
 # deadline (qemu gets SIGKILL). A machine survived when it runs on another worker, says the same token and
 # goes on counting. One JSON line a run goes to standard output.
@@ -81,13 +86,32 @@ leave() {
             vx node exclude "$from" > /dev/null 2>&1
             machines '.machines[].id' | xargs -P "$at_once" -I{} sh -c \
                 "{ vx machine hibernate {} --wait && vx machine wake {} --wait; } > $notes/leave.{} 2>&1" & ;;
+        bozo)
+            bozo rescue "$from" --notice "${notice}s" --save-rate "${SAVE_RATE:-400}" --wake-for "$([[ -n ${FULL:-} ]] && echo 5s || echo 60s)" \
+                > "$notes/bozo.json" 2> "$notes/bozo.log" & ;;
         *) say "no such way: $way"; exit 2 ;;
     esac
+}
+
+fill() {
+    local worker net base disk
+    net=$(vx --json network list | jq -r '.networks[] | select(.name == "gate") | .id' | head -1)
+    base=$(vx --json disk list | jq -r '.disks[] | select(.name == "gate-base") | .id' | head -1)
+    for worker in w1 w2; do
+        disk=$(vx --json disk copy "$base" --name "full-$worker" | jq -r .id)
+        # The largest that fits, so that less than one more machine does.
+        for mib in $(seq 7600 -100 5600); do
+            vx machine create "$disk" --name "full-$worker" --memory "${mib}M" --on "$worker" --net "eth0=$net" --wait -- sleep 1000000 > /dev/null 2>&1 && break
+        done
+        [[ -n $(machines ".machines[] | select(.name == \"full-$worker\") | .id") ]] || { say "$worker could not be filled"; exit 1; }
+        say "$worker is full: $mib MiB"
+    done
 }
 
 clean
 say "$count machines on $from, each with $ballast MiB of random memory"
 make
+[[ -z ${FULL:-} ]] || fill
 say "notice: $notice s"
 begun=$(now) left_all=null
 leave
@@ -99,6 +123,15 @@ while (( $(echo "$(since "$begun") < $notice" | bc) )); do
 done
 "$host" kill "$from"
 at_kill=$(tail -1 "$notes/left" | cut -d' ' -f2)
+wait
+asleep=0
+if [[ -n ${FULL:-} ]]; then
+    asleep=$(machines '[.machines[] | select(.phase == "hibernated")] | length')
+    for id in $(machines '.machines[] | select(.name | startswith("full-")) | .id'); do
+        vx machine stop "$id" --force --wait > /dev/null 2>&1; vx machine remove "$id" --disks all > /dev/null 2>&1
+    done
+    machines '.machines[] | select(.phase == "hibernated") | .id' | xargs -P 4 -I{} vx machine wake {} --wait > /dev/null 2>&1
+fi
 sleep 8
 survived=0
 for id in $(machines ".machines[] | select(.on != null and .on != \"$from\") | .id"); do
@@ -110,6 +143,8 @@ for id in $(machines ".machines[] | select(.on != null and .on != \"$from\") | .
 done
 steal=$(vmstat 1 2 | tail -1 | awk '{print $17}')
 jq -nc --arg way "$way" --argjson notice "$notice" --argjson machines "$count" --argjson ballast "$ballast" \
-    --argjson survived "$survived" --argjson left "$at_kill" --argjson empty "$(sed 's/^\./0./' <<< "$left_all")" --argjson steal "${steal:-0}" \
-    '{way: $way, notice_s: $notice, machines: $machines, ballast_mib: $ballast, survived: $survived, on_server_at_deadline: $left, empty_after_s: $empty, steal: $steal, virtax: "0.1.25"}'
+    --argjson survived "$survived" --argjson left "$at_kill" --argjson empty "$(sed 's/^\./0./' <<< "$left_all")" --argjson steal "${steal:-0}" --argjson asleep "$asleep" --argjson full "${FULL:-0}" \
+    --argjson said "$(cat "$notes/bozo.json" 2> /dev/null || echo null)" \
+    '{way: $way, notice_s: $notice, machines: $machines, ballast_mib: $ballast, survived: $survived, on_server_at_deadline: $left, empty_after_s: $empty, steal: $steal, virtax: "0.1.25"}
+        + (if $full == 1 then {full: true, asleep: $asleep} else {} end) + (if $said then {bozo: $said} else {} end)'
 say "how many were left, second by second: $notes/left"
