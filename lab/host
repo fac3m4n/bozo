@@ -1,0 +1,143 @@
+#!/bin/bash
+# A Virtax cluster of small VMs on one KVM server, so that a "server" can be cut off for real.
+# Runs on the server itself, as a user with passwordless sudo.
+#
+#   lab/host up          make the network and start ctl, w0, w1, w2
+#   lab/host kill NAME   end a VM at once, as a cloud does at the end of its notice
+#   lab/host start NAME  start a VM again
+#   lab/host status      which VMs run, and which answer SSH
+#   lab/host down        end every VM and take the network away (the disks stay)
+#   lab/host wipe        down, and remove the disks
+#
+# The VMs' machines are three levels of virtualization deep on a cloud server: times here are
+# good for comparing one way with another on the same server, not as absolute numbers.
+set -euo pipefail
+
+lab=${LAB_DIR:-$HOME/lab}
+image_url=https://cloud-images.ubuntu.com/resolute/current
+image=resolute-server-cloudimg-amd64.img
+bridge=vxlab
+subnet=10.77.0
+# name:last byte of its address:processors:MiB of memory:GiB of disk
+vms=(ctl:10:2:3072:60 w0:20:3:8192:60 w1:21:3:8192:60 w2:22:3:8192:60)
+# Processor features taken away from one worker, as another model would lack them: W2_CPU=host,-avx512f
+declare -A cpu=([w2]=${W2_CPU:-host})
+
+say() { echo "lab: $*" >&2; }
+ssh_options=(-i "$lab/key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=3)
+
+field() { # NAME INDEX
+    local vm
+    for vm in "${vms[@]}"; do
+        if [[ $vm == "$1":* ]]; then cut -d: -f"$2" <<< "$vm"; return; fi
+    done
+    say "no VM is named $1"; return 1
+}
+
+need() {
+    command -v qemu-system-x86_64 > /dev/null && command -v cloud-localds > /dev/null && return
+    say "installing qemu"
+    sudo apt-get update -qq
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq qemu-system-x86 qemu-utils cloud-image-utils > /dev/null
+}
+
+network() {
+    ip link show "$bridge" > /dev/null 2>&1 || sudo ip link add "$bridge" type bridge
+    sudo ip addr replace "$subnet.1/24" dev "$bridge"
+    sudo ip link set "$bridge" up
+    sudo sysctl -qw net.ipv4.ip_forward=1
+    rule nat POSTROUTING -s "$subnet.0/24" ! -o "$bridge" -j MASQUERADE
+    # Docker drops what it does not know. Its own chain is asked first.
+    rule filter DOCKER-USER -i "$bridge" -j ACCEPT
+    rule filter DOCKER-USER -o "$bridge" -j ACCEPT
+}
+
+rule() { # TABLE CHAIN RULE...
+    local table=$1 chain=$2; shift 2
+    sudo iptables -t "$table" -C "$chain" "$@" 2> /dev/null || sudo iptables -t "$table" -I "$chain" "$@"
+}
+
+fetch() {
+    [[ -f $lab/$image ]] && return
+    say "fetching $image"
+    curl -fsSL -o "$lab/$image.part" "$image_url/$image"
+    (cd "$lab" && curl -fsSL "$image_url/SHA256SUMS" | grep " \*\?$image\$" | sed "s/$image/$image.part/" | sha256sum -c --status) \
+        || { say "the image does not match its checksum"; exit 1; }
+    mv "$lab/$image.part" "$lab/$image"
+}
+
+disk() { # NAME
+    local name=$1 at size; at=$(field "$name" 2); size=$(field "$name" 5)
+    [[ -f $lab/$name.qcow2 ]] && return
+    qemu-img create -q -f qcow2 -b "$lab/$image" -F qcow2 "$lab/$name.qcow2" "${size}G"
+    cat > "$lab/$name.user" <<EOF
+#cloud-config
+hostname: $name
+users:
+  - name: ubuntu
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    shell: /bin/bash
+    ssh_authorized_keys: ["$(cat "$lab/key.pub")"]
+EOF
+    cat > "$lab/$name.net" <<EOF
+version: 2
+ethernets:
+  eth0:
+    match: {macaddress: "52:54:00:77:00:$at"}
+    set-name: eth0
+    addresses: [$subnet.$at/24]
+    routes: [{to: default, via: $subnet.1}]
+    nameservers: {addresses: [1.1.1.1, 8.8.8.8]}
+EOF
+    cloud-localds --network-config="$lab/$name.net" "$lab/$name.seed" "$lab/$name.user"
+}
+
+start() { # NAME
+    local name=$1 at cpus memory; at=$(field "$name" 2); cpus=$(field "$name" 3); memory=$(field "$name" 4)
+    if systemctl is-active -q "lab-$name"; then say "$name runs already"; return; fi
+    sudo systemctl reset-failed "lab-$name" 2> /dev/null || true
+    ip link show "vxlab-$name" > /dev/null 2>&1 || sudo ip tuntap add "vxlab-$name" mode tap
+    sudo ip link set "vxlab-$name" master "$bridge" up
+    sudo systemd-run -q --unit="lab-$name" qemu-system-x86_64 \
+        -name "$name" -machine q35,accel=kvm -cpu "${cpu[$name]:-host}" -smp "$cpus" -m "$memory" \
+        -drive "file=$lab/$name.qcow2,if=virtio,cache=writeback,discard=unmap" \
+        -drive "file=$lab/$name.seed,if=virtio,format=raw,readonly=on" \
+        -netdev "tap,id=n0,ifname=vxlab-$name,script=no,downscript=no" \
+        -device "virtio-net-pci,netdev=n0,mac=52:54:00:77:00:$at" \
+        -display none -serial "file:$lab/$name.log" -monitor none
+    say "$name started"
+}
+
+answers() { ssh "${ssh_options[@]}" "ubuntu@$subnet.$(field "$1" 2)" true 2> /dev/null; }
+
+names() { local vm; for vm in "${vms[@]}"; do echo "${vm%%:*}"; done; }
+
+case "${1:-}" in
+    up)
+        mkdir -p "$lab"
+        need; network; fetch
+        [[ -f $lab/key ]] || ssh-keygen -q -t ed25519 -N '' -f "$lab/key"
+        for name in $(names); do disk "$name"; start "$name"; done
+        for name in $(names); do
+            for _ in $(seq 120); do answers "$name" && break; sleep 2; done
+            answers "$name" || { say "$name does not answer: see $lab/$name.log"; exit 1; }
+            say "$name answers"
+        done
+        ;;
+    kill) field "$2" 1 > /dev/null; sudo systemctl kill -s KILL "lab-$2"; say "$2 is gone" ;;
+    start) start "$2" ;;
+    status)
+        for name in $(names); do
+            printf '%-4s %-9s %s\n' "$name" "$(systemctl is-active "lab-$name" || true)" "$(answers "$name" && echo answers || echo silent)"
+        done
+        ;;
+    down | wipe)
+        for name in $(names); do
+            sudo systemctl kill -s KILL "lab-$name" 2> /dev/null || true
+            sudo ip link del "vxlab-$name" 2> /dev/null || true
+        done
+        sudo ip link del "$bridge" 2> /dev/null || true
+        if [[ $1 == wipe ]]; then for name in $(names); do rm -f "$lab/$name".{qcow2,seed,user,net,log}; done; fi
+        ;;
+    *) sed -n '5,10p' "$0" >&2; exit 2 ;;
+esac

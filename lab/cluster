@@ -1,0 +1,164 @@
+#!/bin/bash
+# Installs Virtax on the lab's VMs (lab/host up): ctl is the control node, the ingress node and the
+# shared pool over NVMe/TCP; w0, w1 and w2 are workers. Runs on the server the VMs are on.
+#
+#   lab/cluster up      install, or apply a change
+#   lab/cluster env     print what vx needs: eval "$(lab/cluster env)"
+#
+# The pool follows the recipe of virtax's own installer/try/hosts-proof.
+set -euo pipefail
+
+version=0.1.25
+installer_sha=6f7b296535f7be5532ef36ec6c1cd4a7548fe6c234a964a369e7cb3bdd01fba4
+vx_sha=b4ef6de687b9ef43fd5be8166d1b77f4efc59cdcb96f19af5be98f923cb58b11
+releases=https://storage.googleapis.com/virtax-releases/releases/$version
+
+lab=${LAB_DIR:-$HOME/lab}
+cluster=$lab/cluster
+bin=$lab/bin
+subnet=10.77.0
+subsystem=nqn.2026-12.lab:pool
+workers=(w0:20 w1:21 w2:22)
+
+say() { echo "lab: $*" >&2; }
+
+get() { # URL SHA256 FILE
+    echo "$2  $3" | sha256sum -c --status 2> /dev/null && return
+    curl -fsSL -o "$3" "$1"
+    echo "$2  $3" | sha256sum -c --status || { say "$1 does not match its checksum"; rm -f "$3"; exit 1; }
+}
+
+ssh_config() {
+    mkdir -p ~/.ssh && chmod 700 ~/.ssh
+    grep -qs "^Host $subnet\.\*" ~/.ssh/config && return
+    cat >> ~/.ssh/config <<EOF
+Host $subnet.*
+  User ubuntu
+  IdentityFile $lab/key
+  StrictHostKeyChecking no
+  UserKnownHostsFile /dev/null
+  LogLevel ERROR
+EOF
+    chmod 600 ~/.ssh/config
+}
+
+pool() {
+    [[ -f $cluster/nguid ]] || cat /proc/sys/kernel/random/uuid > "$cluster/nguid"
+    ssh "$subnet.10" "sudo bash -s" <<EOF
+set -euo pipefail
+ip addr replace $subnet.11/24 dev eth0
+cat > /etc/netplan/90-ingress.yaml <<NET
+network: {version: 2, ethernets: {eth0: {addresses: [$subnet.11/24]}}}
+NET
+chmod 600 /etc/netplan/90-ingress.yaml
+[ -f /var/lib/pool.img ] || truncate -s 512G /var/lib/pool.img
+cat > /usr/local/sbin/lab-pool <<'POOL'
+#!/bin/sh
+set -eu
+config=/sys/kernel/config/nvmet
+modprobe nvmet; modprobe nvmet-tcp
+mountpoint -q /sys/kernel/config || mount -t configfs none /sys/kernel/config
+[ -e \$config/ports/1/subsystems/$subsystem ] && exit 0
+mkdir -p \$config/subsystems/$subsystem/namespaces/1 \$config/ports/1
+echo 1 > \$config/subsystems/$subsystem/attr_allow_any_host
+printf %s /var/lib/pool.img > \$config/subsystems/$subsystem/namespaces/1/device_path
+echo $(cat "$cluster/nguid") > \$config/subsystems/$subsystem/namespaces/1/device_nguid
+echo 1 > \$config/subsystems/$subsystem/namespaces/1/buffered_io
+echo 1 > \$config/subsystems/$subsystem/namespaces/1/enable
+echo tcp > \$config/ports/1/addr_trtype; echo ipv4 > \$config/ports/1/addr_adrfam
+echo $subnet.10 > \$config/ports/1/addr_traddr; echo 4420 > \$config/ports/1/addr_trsvcid
+ln -s \$config/subsystems/$subsystem \$config/ports/1/subsystems/$subsystem
+POOL
+chmod +x /usr/local/sbin/lab-pool
+cat > /etc/systemd/system/lab-pool.service <<UNIT
+[Unit]
+Description=The lab's pool over NVMe/TCP
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/lab-pool
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable -q --now lab-pool.service
+EOF
+    say "the pool is served at $subnet.10:4420"
+}
+
+spec() {
+    cat <<EOF
+[release]
+version = "$version"
+
+[cluster]
+# Not the default 10.64.0.0/10: the VMs themselves are in it.
+addresses = "10.200.0.0/16"
+name_servers = ["1.1.1.1", "8.8.8.8"]
+
+[[cluster.ranges]]
+name = "ports"
+use = "ports"
+blocks = ["$subnet.11/32"]
+only = [{ from = 30000, to = 32767 }]
+
+[cluster.worker]
+outside = "eth0"
+
+[cluster.worker.storage.target]
+paths = ["$subnet.10:4420"]
+subsystem = "$subsystem"
+
+[cluster.worker.storage.pools.shared]
+nguid = "$(cat "$cluster/nguid")"
+
+[[control]]
+name = "ctl"
+ssh = "ubuntu@$subnet.10"
+at = "$subnet.10"
+
+[[ingress]]
+name = "ingress"
+ssh = "ubuntu@$subnet.10"
+at = "$subnet.11"
+addresses = ["$subnet.11"]
+EOF
+    local worker name at
+    for worker in "${workers[@]}"; do
+        name=${worker%%:*} at=${worker##*:}
+        cat <<EOF
+
+[[worker]]
+name = "$name"
+ssh = "ubuntu@$subnet.$at"
+at = "$subnet.$at"
+
+[worker.storage.target]
+host_nqn = "nqn.2026-12.lab:$name"
+host_id = "00000000-0000-4000-8000-0000000000$at"
+EOF
+    done
+}
+
+case "${1:-}" in
+    up)
+        mkdir -p "$cluster" "$bin"
+        get "$releases/virtax-install-linux-x86_64" "$installer_sha" "$bin/virtax-install"
+        get "$releases/vx-linux-x86_64.tar.gz" "$vx_sha" "$bin/vx.tar.gz"
+        tar -xzf "$bin/vx.tar.gz" -C "$bin" vx
+        chmod +x "$bin/virtax-install" "$bin/vx"
+        command -v jq > /dev/null || sudo apt-get install -y -qq jq > /dev/null
+        ssh_config
+        pool
+        spec > "$cluster/cluster.toml"
+        chmod 600 "$cluster/cluster.toml"
+        cd "$cluster"
+        "$bin/virtax-install" up cluster.toml
+        ;;
+    env)
+        echo "export PATH=$bin:\$PATH VIRTAX_API=$subnet.10 VIRTAX_API_KEY=\$(cat $cluster/.virtax-state/api-key)"
+        ;;
+    *) sed -n '5,6p' "$0" >&2; exit 2 ;;
+esac
