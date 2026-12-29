@@ -11,13 +11,20 @@
 #
 #      bozo       bozo rescue, told how fast the lab saves memory (SAVE_RATE, 400 MiB/s)
 #
+#      agent      the agent on w0 hears a notice as EC2 gives it (lab/agents up first), and dies with the server;
+#                 what it leaves asleep is for the agents on the other workers to wake
+#
 # FULL=1 first fills the other workers with machines of their own, so that nothing can move or wake. They are
 # removed after the server is gone, and what sleeps is woken then, to see whether its memory is right.
 #
 # BUSY=1 adds a machine of 2.5 GiB whose two programs write to memory all the time (lab/guest/dirty.c).
+# SLEEP=1 labels the machines bozo=sleep, so that none is moved live.
 # NET=1gbit lets the server send no faster than that, to the pool and to the other workers together.
 #
-# Just before the notice every machine writes 16 MiB of random bytes to its disk and syncs them. Their checksum is
+# CUT=empty kills the server the moment bozo calls it empty, and not at the deadline. DISK_MIB (16) is what every
+# machine writes to its disk just before the notice.
+#
+# Just before the notice every machine writes DISK_MIB of random bytes to its disk and syncs them. Their checksum is
 # kept in memory, and compared with the disk, past the file cache, at the end.
 #
 # Each machine draws a token at its start and counts, both in memory only. The worker w0 is killed at the
@@ -65,7 +72,7 @@ make() {
     for n in $(seq "$count"); do
         (
             disk=$(vx --json disk copy "$base" --name "g$n" | jq -r .id)
-            vx machine create "$disk" --name "g$n" --memory 256M --on "$from" --net "eth0=$net" --wait -- sh -c \
+            vx machine create "$disk" --name "g$n" --memory 256M ${SLEEP:+--label bozo=sleep} --label owner=gate --on "$from" --net "eth0=$net" --wait -- sh -c \
                 "cat /proc/sys/kernel/random/uuid > /dev/shm/token; dd if=/dev/urandom of=/dev/shm/b bs=1M count=$ballast 2> /dev/null; n=0; while :; do n=\$((n+1)); echo \$n > /dev/shm/n; sleep 0.2; done"
         ) > "$notes/make.$n" 2>&1 &
         (( n % 4 )) || wait
@@ -100,6 +107,7 @@ leave() {
         bozo)
             bozo rescue "$from" --notice "${notice}s" --save-rate "${SAVE_RATE:-400}" --send-rate "${SEND_RATE:-50}" --wake-for "$([[ -n ${FULL:-} ]] && echo 5s || echo 60s)" \
                 > "$notes/bozo.json" 2> "$notes/bozo.log" & ;;
+        agent) "$here/agents" notice "$from" "$notice" ;;
         *) say "no such way: $way"; exit 2 ;;
     esac
 }
@@ -129,7 +137,7 @@ done
 wait
 [[ -z ${NET:-} ]] || "$host" net "$from" "$NET"
 for id in $(machines ".machines[] | select(.on == \"$from\") | .id"); do
-    vx machine exec "$id" -- sh -c 'dd if=/dev/urandom of=/late bs=1M count=16 2> /dev/null; sync; md5sum /late > /dev/shm/late' &
+    vx machine exec "$id" -- sh -c "dd if=/dev/urandom of=/late bs=1M count=${DISK_MIB:-16} 2> /dev/null; sync; md5sum /late > /dev/shm/late" &
 done
 wait
 say "notice: $notice s"
@@ -139,12 +147,26 @@ while (( $(echo "$(since "$begun") < $notice" | bc) )); do
     left=$(machines "[.machines[] | select(.on == \"$from\")] | length")
     printf '%s %s\n' "$(since "$begun")" "$left" >> "$notes/left"
     if [[ $left == 0 && $left_all == null ]]; then left_all=$(since "$begun"); fi
-    sleep 0.5
+    if [[ ${CUT:-} == empty && $way == agent ]]; then
+        [[ $left != 0 ]] || break
+        sleep 0.1
+    elif [[ ${CUT:-} == empty ]]; then
+        for _ in 1 2 3 4 5 6 7 8 9 10; do
+            grep -q '"what":"empty"' "$notes/bozo.log" 2> /dev/null && break 2
+            sleep 0.05
+        done
+    else
+        sleep 0.5
+    fi
 done
 "$host" kill "$from"
 at_kill=$(tail -1 "$notes/left" | cut -d' ' -f2)
 wait
 asleep=0
+at_cut=$(machines '[.machines[] | select(.phase == "hibernated")] | length')
+if [[ $way == agent && -z ${FULL:-} ]]; then
+    for _ in $(seq 60); do [[ $(machines '[.machines[] | select(.phase == "hibernated")] | length') == 0 ]] && break; sleep 1; done
+fi
 if [[ -n ${FULL:-} ]]; then
     asleep=$(machines '[.machines[] | select(.phase == "hibernated")] | length')
     for id in $(machines '.machines[] | select(.name | startswith("full-")) | .id'); do
@@ -153,6 +175,7 @@ if [[ -n ${FULL:-} ]]; then
     machines '.machines[] | select(.phase == "hibernated") | .id' | xargs -P 4 -I{} vx machine wake {} --wait > /dev/null 2>&1
 fi
 sleep 8
+marks=$(machines '[.machines[] | select(.labels["bozo.wake"] != null)] | length') owners=$(machines '[.machines[] | select(.labels.owner == "gate")] | length')
 survived=0 disks_wrong=0
 for id in $(machines ".machines[] | select(.on != null and .on != \"$from\") | .id"); do
     first=$(timeout 10 vx machine exec "$id" -- cat /dev/shm/token /dev/shm/n 2> /dev/null)
@@ -166,9 +189,10 @@ for id in $(machines ".machines[] | select(.on != null and .on != \"$from\") | .
 done
 steal=$(vmstat 1 2 | tail -1 | awk '{print $17}')
 jq -nc --arg way "$way" --argjson notice "$notice" --argjson machines "$count" --argjson ballast "$ballast" \
-    --argjson survived "$survived" --argjson left "$at_kill" --argjson empty "$(sed 's/^\./0./' <<< "$left_all")" --argjson steal "${steal:-0}" --argjson asleep "$asleep" --argjson wrong "$disks_wrong" --arg net "${NET:-}" --argjson busy "${BUSY:-0}" --argjson full "${FULL:-0}" \
+    --argjson survived "$survived" --argjson left "$at_kill" --argjson empty "$(sed 's/^\./0./' <<< "$left_all")" --argjson steal "${steal:-0}" --argjson asleep "$asleep" --argjson at_cut "$at_cut" --argjson marks "$marks" --argjson owners "$owners" --argjson wrong "$disks_wrong" --arg net "${NET:-}" --argjson busy "${BUSY:-0}" --arg cut "${CUT:-deadline}" --argjson disk "${DISK_MIB:-16}" \
+    --arg virtax "$(vx version | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" | head -1)" --argjson full "${FULL:-0}" \
     --argjson said "$(cat "$notes/bozo.json" 2> /dev/null || echo null)" \
-    '{way: $way, notice_s: $notice, machines: $machines, ballast_mib: $ballast, survived: $survived, on_server_at_deadline: $left, empty_after_s: $empty, steal: $steal, virtax: "0.1.25"}
-        + {disks_wrong: $wrong, busy: ($busy == 1), net: $net}
+    '{way: $way, notice_s: $notice, machines: $machines, ballast_mib: $ballast, survived: $survived, on_server_at_deadline: $left, empty_after_s: $empty, steal: $steal, virtax: $virtax, cut: $cut, disk_mib: $disk}
+        + {asleep_at_cut: $at_cut, marks_left: $marks, owners_labels: $owners, disks_wrong: $wrong, busy: ($busy == 1), net: $net}
         + (if $full == 1 then {full: true, asleep: $asleep} else {} end) + (if $said then {bozo: $said} else {} end)'
 say "how many were left, second by second: $notes/left"

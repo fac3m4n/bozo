@@ -4,12 +4,15 @@ use std::time::{Duration, Instant};
 
 use anyhow::Context;
 use tokio_stream::StreamExt;
-use virtax::{Arrival, Client, Error, Machine, Phase};
+use virtax::{Arrival, Client, Error, Health, Machine, Member, Membership, Phase, Placement};
 
 use crate::cluster::{Cluster, Did, Load, Subject, Whereabouts};
 
 /// The label by which a machine's owner says how it is to leave: `bozo=sleep` never moves it live.
 pub const LABEL: &str = "bozo";
+
+/// The label of a machine that bozo hibernated and that is to be woken: the worker it had to leave.
+pub const MARK: &str = "bozo.wake";
 
 #[derive(Clone, Debug)]
 pub struct Virtax {
@@ -80,6 +83,86 @@ impl Virtax {
     }
 }
 
+impl Virtax {
+    /// Marks a machine, or takes the mark away. Virtax replaces a machine's labels as a whole, so the others are
+    /// read and given again.
+    async fn mark(&self, id: &str, mark: Option<&str>) -> Result<(), Error> {
+        let machine = self.client.machine(id);
+        let mut labels = machine.get().await?.labels;
+        let had = labels.remove(MARK);
+        if had.as_deref() == mark {
+            return Ok(());
+        }
+        if let Some(mark) = mark {
+            labels.insert(MARK.into(), mark.into());
+        }
+        machine.update().labels(labels).await?;
+        Ok(())
+    }
+
+    /// The first, by name, of the workers that are alive and take machines.
+    pub async fn first_worker(&self) -> anyhow::Result<Option<String>> {
+        let nodes = self.client.nodes().await?;
+        Ok(nodes
+            .members
+            .into_iter()
+            .filter_map(|member| match member {
+                Member::Worker(worker) => Some(worker),
+                _ => None,
+            })
+            .filter(|worker| {
+                worker.health == Health::Alive
+                    && worker.membership == Membership::Serving
+                    && worker.placement == Placement::Included
+            })
+            .map(|worker| worker.name.to_string())
+            .min())
+    }
+
+    /// Wakes every marked machine that sleeps, and takes the mark from those that run. Says which it asked to wake.
+    pub async fn tend(&self) -> anyhow::Result<Vec<String>> {
+        let mut woken = Vec::new();
+        for machine in self.client.machines().list().await? {
+            if !machine.labels.contains_key(MARK) {
+                continue;
+            }
+            let id = machine.id.to_string();
+            match (machine.phase, machine.wanted) {
+                (Phase::Hibernated, Phase::Hibernated) => {
+                    // No room now, or somebody else was quicker: it is looked at again at the next turn.
+                    if self.client.machine(&machine.id).wake().await.is_ok() {
+                        woken.push(id);
+                    }
+                }
+                // Not while its hibernation is under way: then the mark is what it will need.
+                (Phase::Running, Phase::Running)
+                    if machine.on.as_ref().map(ToString::to_string) != machine.labels.get(MARK).cloned() =>
+                {
+                    self.mark(&id, None).await?;
+                }
+                _ => {}
+            }
+        }
+        Ok(woken)
+    }
+
+    /// The worker whose address is one of this host's own.
+    pub async fn this_worker(&self) -> anyhow::Result<String> {
+        let nodes = self.client.nodes().await?;
+        nodes
+            .members
+            .into_iter()
+            .find_map(|member| match member {
+                // An address can be bound only on the host that has it.
+                Member::Worker(worker) if std::net::UdpSocket::bind((worker.at.as_str(), 0)).is_ok() => {
+                    Some(worker.name.to_string())
+                }
+                _ => None,
+            })
+            .context("no worker of the cluster is at an address of this host: say which it is with --worker")
+    }
+}
+
 impl Cluster for Virtax {
     async fn fence(&self, worker: &str) -> anyhow::Result<()> {
         self.client.node(worker).exclude().await?;
@@ -123,11 +206,31 @@ impl Cluster for Virtax {
     }
 
     async fn sleep(&self, id: &str) -> Did {
+        // Marked first: should this program end with the server, somebody else has to know. A mark that cannot be
+        // made is no reason not to save the machine.
+        if let Ok(Ok(machine)) = tokio::time::timeout(Duration::from_secs(2), self.client.machine(id).get()).await
+            && let Some(on) = machine.on
+        {
+            let _ = tokio::time::timeout(Duration::from_secs(2), self.mark(id, Some(on.as_ref()))).await;
+        }
         self.became(id, self.client.machine(id).hibernate().wait().await).await
     }
 
     async fn wake(&self, id: &str) -> Did {
-        self.became(id, self.client.machine(id).wake().wait().await).await
+        let did = self.became(id, self.client.machine(id).wake().wait().await).await;
+        // An agent may have been quicker. What counts is that it runs.
+        let runs = matches!(self.whereabouts(id).await, Ok(Whereabouts::On(_)));
+        if did == Did::Done || runs {
+            let _ = self.mark(id, None).await;
+            return Did::Done;
+        }
+        did
+    }
+
+    async fn clear(&self, worker: &str) -> anyhow::Result<()> {
+        // A worker is drained once it has let go of every machine and every disk.
+        self.client.node(worker).drain().wait().await?;
+        Ok(())
     }
 
     async fn whereabouts(&self, id: &str) -> anyhow::Result<Whereabouts> {

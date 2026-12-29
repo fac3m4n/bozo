@@ -1,0 +1,40 @@
+#!/bin/bash
+# Puts bozo's agent on every worker of the lab, with a metadata service of the lab's own beside it that speaks as EC2's.
+#   lab/agents up             install or renew it
+#   lab/agents notice NAME S  tell a worker, as EC2 would, that it is taken back in S seconds
+#   lab/agents log NAME       what its agent said since it last started
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd); lab=${LAB_DIR:-$HOME/lab}
+NODES="ctl=10.77.0.10 w0=10.77.0.20 w1=10.77.0.21 w2=10.77.0.22"
+[[ ! -f $lab/nodes ]] || . "$lab/nodes"
+at() { local node; for node in $NODES; do [[ $node != "$1="* ]] || { echo "${node#*=}"; return; }; done; echo "no server is named $1" >&2; return 1; }
+case "${1:-}" in
+    up)
+        eval "$("$here/cluster" env)"
+        for name in w0 w1 w2; do
+            tar -czf - -C "$here" bozo metadata bozo-agent.service | ssh "$(at $name)" "sudo tar -xzf - -C /usr/local/bin && sudo mv /usr/local/bin/bozo-agent.service /etc/systemd/system/"
+            printf 'VIRTAX_API=%s\nVIRTAX_API_KEY=%s\nBOZO_CLOUD=aws\n' "$VIRTAX_API" "$VIRTAX_API_KEY" \
+                | ssh "$(at $name)" "sudo mkdir -p /etc/bozo && sudo install -m 600 /dev/stdin /etc/bozo/env"
+            ssh "$(at $name)" "sudo bash -s" <<EOF
+mkdir -p /etc/systemd/system/bozo-agent.service.d
+cat > /etc/systemd/system/bozo-agent.service.d/lab.conf <<UNIT
+[Service]
+ExecStart=
+ExecStart=/usr/local/bin/bozo agent --cloud aws --metadata http://127.0.0.1:8169 --save-rate ${SAVE_RATE:-400}
+UNIT
+cat > /etc/systemd/system/bozo-metadata.service <<UNIT
+[Service]
+RuntimeDirectory=bozo-lab
+ExecStart=/usr/bin/python3 /usr/local/bin/metadata
+Restart=always
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload; systemctl enable -q bozo-metadata bozo-agent; systemctl restart bozo-metadata bozo-agent
+EOF
+            echo "lab: bozo's agent runs on $name" >&2
+        done ;;
+    notice) ssh "$(at "$2")" "printf '{\"action\": \"terminate\", \"time\": \"%s\"}' \$(date -u -d '+$3 seconds' +%Y-%m-%dT%H:%M:%SZ) | sudo tee /run/bozo-lab/instance-action > /dev/null" ;;
+    log) ssh "$(at "$2")" "sudo journalctl -u bozo-agent --no-pager -o cat -b" ;;
+    *) sed -n '3,5p' "$0" >&2; exit 2 ;;
+esac

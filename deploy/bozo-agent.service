@@ -1,0 +1,19 @@
+# On every worker: /etc/systemd/system/bozo-agent.service, with bozo in /usr/local/bin.
+# /etc/bozo/env holds VIRTAX_API=, VIRTAX_API_KEY= and BOZO_CLOUD=aws, google or file. Only root may read it.
+[Unit]
+Description=bozo: gets this server's machines away before the cloud takes it back
+After=network-online.target virtax-worker.service
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/bozo/env
+RuntimeDirectory=bozo
+ExecStart=/usr/local/bin/bozo agent --cloud ${BOZO_CLOUD}
+Restart=always
+RestartSec=2
+# It is needed most when the server is at its busiest.
+OOMScoreAdjust=-900
+CPUWeight=1000
+
+[Install]
+WantedBy=multi-user.target

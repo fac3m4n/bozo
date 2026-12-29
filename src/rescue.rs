@@ -110,7 +110,10 @@ pub enum Event {
     Stopped {
         machine: String,
     },
+    /// No machine is on the server any more.
     Empty,
+    /// The cluster says that the server holds nothing at all: it can go.
+    Clear,
     WakeFailed {
         machine: String,
         why: String,
@@ -137,6 +140,8 @@ pub struct Report {
     pub lost: Vec<String>,
     /// When the server held none of them any more.
     pub empty_after_s: Option<f64>,
+    /// When the cluster said that it held nothing at all, unsaved writes to disks included.
+    pub clear_after_s: Option<f64>,
 }
 
 enum Over {
@@ -378,10 +383,25 @@ pub async fn rescue<C: Cluster>(
         under_way.abort_all();
     }
 
+    // Machines are woken meanwhile: they are safe, and the server may still have a disk's last writes to push.
+    let gone = begun + settings.notice;
+    let clear = {
+        let (cluster, worker) = (cluster.clone(), worker.to_owned());
+        tokio::spawn(async move {
+            let said = empty && matches!(timeout_at(gone, cluster.clear(&worker)).await, Ok(Ok(())));
+            said.then(|| begun.elapsed().as_secs_f64())
+        })
+    };
+
     let woken = wake(cluster, slept, settings, |event| {
         say(begun.elapsed().as_secs_f64(), event)
     })
     .await;
+
+    let clear_after_s = clear.await.ok().flatten();
+    if let Some(at) = clear_after_s {
+        say(at, Event::Clear);
+    }
 
     // What counts is what the cluster says, not what we think we did.
     let (mut asleep, mut stopped, mut lost, mut elsewhere) = (0, Vec::new(), Vec::new(), 0);
@@ -402,6 +422,7 @@ pub async fn rescue<C: Cluster>(
         stopped,
         lost,
         empty_after_s,
+        clear_after_s,
     })
 }
 

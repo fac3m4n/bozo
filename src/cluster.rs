@@ -78,5 +78,7 @@ pub trait Cluster: Clone + Send + Sync + 'static {
     fn sleep(&self, id: &str) -> impl Future<Output = Did> + Send;
     /// Wakes a machine wherever there is room.
     fn wake(&self, id: &str) -> impl Future<Output = Did> + Send;
+    /// Ends once the cluster itself says that `worker` holds nothing any more, no unsaved write to a disk either.
+    fn clear(&self, worker: &str) -> impl Future<Output = anyhow::Result<()>> + Send;
     fn whereabouts(&self, id: &str) -> impl Future<Output = anyhow::Result<Whereabouts>> + Send;
 }

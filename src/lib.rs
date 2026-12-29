@@ -3,7 +3,9 @@
 //! [`rescue`] holds the decisions and knows Virtax only through [`cluster::Cluster`], so they are tested against a
 //! cluster that is not there, in time that is not real.
 
+pub mod agent;
 pub mod cluster;
+pub mod notice;
 pub mod pace;
 pub mod rescue;
 pub mod virtax;

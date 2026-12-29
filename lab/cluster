@@ -8,9 +8,9 @@
 # The pool follows the recipe of virtax's own installer/try/hosts-proof.
 set -euo pipefail
 
-version=0.1.25
-installer_sha=6f7b296535f7be5532ef36ec6c1cd4a7548fe6c234a964a369e7cb3bdd01fba4
-vx_sha=b4ef6de687b9ef43fd5be8166d1b77f4efc59cdcb96f19af5be98f923cb58b11
+version=0.1.26
+installer_sha=8a895a834073f318dad1214093788c3305e1012e605f655cf14bce82c554c8c2
+vx_sha=565860f1efb518142ae15c1888201f01514f03844a3966995a6276adf291c814
 releases=https://storage.googleapis.com/virtax-releases/releases/$version
 
 lab=${LAB_DIR:-$HOME/lab}

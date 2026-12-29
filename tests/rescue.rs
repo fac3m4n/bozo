@@ -175,6 +175,11 @@ impl Cluster for Fake {
         Did::Done
     }
 
+    async fn clear(&self, _: &str) -> anyhow::Result<()> {
+        sleep(Duration::from_secs(2)).await;
+        Ok(())
+    }
+
     async fn whereabouts(&self, id: &str) -> anyhow::Result<Whereabouts> {
         Ok(self.0.lock().unwrap().machines[id].1.clone())
     }
@@ -283,7 +288,10 @@ async fn more_than_the_notice_can_save_is_said_to_be_lost() {
 #[tokio::test(start_paused = true)]
 async fn an_empty_server_is_empty_at_once() {
     let report = run(&Fake::new(&[], 30), 30).await;
-    assert_eq!((report.machines, report.empty_after_s), (0, Some(0.0)));
+    assert_eq!(
+        (report.machines, report.empty_after_s, report.clear_after_s),
+        (0, Some(0.0), Some(2.0))
+    );
 }
 
 #[tokio::test(start_paused = true)]
