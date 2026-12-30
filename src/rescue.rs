@@ -96,10 +96,10 @@ pub enum Event {
         machine: String,
         why: String,
     },
-    /// The server has no processor time left. Moves would crawl, so all machines are hibernated at once: each one that
+    /// So many programs have waited for each of the server's processors for a while. Moves would crawl, so all machines are hibernated at once: each one that
     /// stops leaves more time for saving the others.
     Overloaded {
-        idle: f64,
+        queue: f64,
     },
     /// These cannot be moved in time any more, and are hibernated.
     Sleeping {
@@ -154,8 +154,9 @@ pub struct Report {
 
 const TELLS_SPEED_MIB: f64 = 256.0;
 
-/// A server with less of its processors' time to spare than this is overloaded.
-const IDLE: f64 = 0.05;
+/// A server on which more programs than this wait for each processor is overloaded. 100 machines on
+/// 2 processors made it 30 to 40, and 24 machines on 3 processors up to 6.
+const QUEUE: f64 = 10.0;
 
 /// How long each step of finding out how fast a server can send takes.
 const STEP: Duration = Duration::from_millis(500);
@@ -242,12 +243,12 @@ pub async fn rescue<C: Cluster>(
         },
     );
 
-    let (mut ordered, idle) = if all.is_empty() {
+    let (mut ordered, queue) = if all.is_empty() {
         (Vec::new(), None)
     } else {
-        tokio::join!(ask(cluster, all.clone(), settings.ask_for), cluster.idle())
+        tokio::join!(ask(cluster, all.clone(), settings.ask_for), cluster.queue())
     };
-    let overloaded = idle.is_some_and(|idle| idle < IDLE);
+    let overloaded = queue.is_some_and(|queue| queue > QUEUE);
     say(
         begun.elapsed().as_secs_f64(),
         Event::Asked {
@@ -258,8 +259,8 @@ pub async fn rescue<C: Cluster>(
     );
     // Calm ones first, and of those the small ones: the most machines that never stop.
     ordered.sort_by_key(|one| (!one.calm(), one.carries_mib(), one.id.clone()));
-    if let Some(idle) = idle.filter(|_| overloaded) {
-        say(begun.elapsed().as_secs_f64(), Event::Overloaded { idle });
+    if let Some(queue) = queue.filter(|_| overloaded) {
+        say(begun.elapsed().as_secs_f64(), Event::Overloaded { queue });
     }
     let (only_sleep, may_move): (Vec<_>, Vec<_>) = ordered.into_iter().partition(|one| one.only_sleep || overloaded);
     let mut waiting: VecDeque<Subject> = may_move.into();

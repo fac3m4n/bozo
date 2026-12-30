@@ -347,13 +347,19 @@ impl Cluster for Virtax {
         Some(unsaved)
     }
 
-    async fn idle(&self) -> Option<f64> {
+    async fn queue(&self) -> Option<f64> {
         self.here.as_ref()?;
         let (all, unused) = crate::unsaved::processor_time()?;
         tokio::time::sleep(Duration::from_secs(1)).await;
         let (all_now, unused_now) = crate::unsaved::processor_time()?;
         let passed = all_now.checked_sub(all).filter(|passed| *passed > 0)?;
-        Some(unused_now.saturating_sub(unused) as f64 / passed as f64)
+        // A second in which all are busy is nothing special. A minute's queue is.
+        let spare = unused_now.saturating_sub(unused) as f64 / passed as f64;
+        if spare > 0.05 {
+            Some(0.0)
+        } else {
+            crate::unsaved::load_each()
+        }
     }
 
     async fn sent_mib(&self) -> Option<f64> {

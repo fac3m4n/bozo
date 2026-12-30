@@ -263,7 +263,7 @@ for id in $(machines ".machines[] | select(.on != null and .on != \"$from\") | .
     done
     (( ${second:-0} > $(sed -n 2p <<< "$first") )) || { say "$id does not go on counting"; continue; }
     # A machine that cannot answer is not one that remembers wrongly. Neither counts as saved.
-    memory=$(timeout 60 vx machine exec "$id" -- sh -c '[ ! -e /dev/shm/sum ] || md5sum -c /dev/shm/sum 2>&1' 2> /dev/null)
+    memory=$(timeout 60 vx machine exec "$id" -- sh -c 'if [ -e /dev/shm/sum ]; then md5sum -c /dev/shm/sum 2>&1; else echo OK; fi' 2> /dev/null)
     if [[ $memory == *FAILED* ]]; then say "the memory of $id is wrong"; continue; fi
     [[ $memory == *OK* ]] || { say "$id did not say within 60 s whether its memory is right"; continue; }
     if ! timeout 10 vx machine exec "$id" -- test -s /dev/shm/late > /dev/null 2>&1; then

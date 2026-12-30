@@ -126,6 +126,13 @@ pub fn processor_time() -> Option<(u64, u64)> {
     times_of(&std::fs::read_to_string("/proc/stat").ok()?)
 }
 
+/// How many programs ran or waited to run over the last minute, for each processor.
+pub fn load_each() -> Option<f64> {
+    let said = std::fs::read_to_string("/proc/loadavg").ok()?;
+    let load: f64 = said.split_whitespace().next()?.parse().ok()?;
+    Some(load / std::thread::available_parallelism().ok()?.get() as f64)
+}
+
 fn times_of(stat: &str) -> Option<(u64, u64)> {
     let mut words = stat.lines().next()?.split_whitespace();
     if words.next()? != "cpu" {

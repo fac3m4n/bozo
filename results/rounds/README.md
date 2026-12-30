@@ -54,3 +54,11 @@ Round 98 of seed 4: 22 machines, and no other server with room. bozo had all of 
 Virtax lets a worker that puts memory away be given more than it has, so it did not refuse. bozo now wakes at most 4 at a time, and only while some worker has room both by what is in use and by what was given out, with 15% to spare. Until then a machine stays asleep, where it is safe.
 
 With that, the same kind of round was run four times ([raw](2026-12-30-round-98-again.jsonl)): 22, 22, 22 and 21 of 22. The one that was missing had not answered within 10 s, right after 20 machines had woken. We looked at it some minutes later: it ran, had its token, had gone on counting, and its memory and its disk were right. So all 88 survived, and the raw line says 21. The test now asks for up to a minute, and writes down how many machines answered late (`answered_late`).
+
+## The busy machine again, and why
+
+Round 2 of seed 5 ([raw](2026-12-30-seed-5-first-3.jsonl)) was like round 73 of seed 4: bozo was done in 9 s, and 4.5 minutes after the notice Linux ended the busy machine of 2.5 GiB on its new server. Two of 15 did not count. For one of them the test was at fault, or would have been: it asked the busy machine for a checksum that it does not have.
+
+**Why.** A machine that was hibernated keeps its saved memory beside every page it writes anew, so a busy one grows to twice its size. Virtax moves cold memory to the disk when machines hold more than `keep`, by default all but 2 GiB of the worker's memory. On our workers of 8 GiB, Virtax and the kernel need more than those 2 GiB themselves. So Linux ran out first. The lab now sets `keep = "4GiB"`.
+
+This is a matter of small workers, and of their settings. bozo does not see it coming.

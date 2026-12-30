@@ -154,10 +154,10 @@ impl Cluster for Fake {
         )
     }
 
-    async fn idle(&self) -> Option<f64> {
+    async fn queue(&self) -> Option<f64> {
         sleep(Duration::from_secs(1)).await;
         let state = self.0.lock().unwrap();
-        state.kept.map(|_| if state.overloaded { 0.0 } else { 0.5 })
+        state.kept.map(|_| if state.overloaded { 35.0 } else { 4.0 })
     }
 
     async fn sent_mib(&self) -> Option<f64> {

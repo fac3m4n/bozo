@@ -113,7 +113,9 @@ only = [{ from = 30000, to = 32767 }]
 [cluster.worker]
 outside = "$(card "${nodes[1]#*=}")"
 # Without put_away a machine wakes only where twice its memory is free. overcommit stays at what it is without it.
-put_away = { file = "/var/lib/virtax/put-away", size = "8GiB" }
+# keep: by default the machines may hold all but 2 GiB. What Virtax and the kernel need themselves is more than that on
+# a server of 8 GiB, and Linux then ends a machine before enough is put away.
+put_away = { file = "/var/lib/virtax/put-away", size = "8GiB", keep = "4GiB" }
 overcommit = 1.0
 
 [cluster.worker.storage.target]

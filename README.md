@@ -84,6 +84,8 @@ Label a machine `bozo=sleep` and it is never moved live, only hibernated.
 
 The agent runs as root, because only root may ask Virtax's kernel module. `--ready-for` says which notice it is always ready for (2 minutes on AWS, else 30 s), and `--ready-for 0s` turns the guard off. A guarded machine can take up to its memory in the pool once more, for its last point.
 
+**On workers with little memory, give Virtax's `put_away` a `keep`** that leaves the system 3 to 4 GiB. By default that is 2 GiB, and on our workers of 8 GiB Linux ended a large busy machine some minutes after it had been saved ([why](results/rounds/README.md)).
+
 If your pool is slow, say so with `--save-rate` (MiB/s, 250 unless given). bozo notices a slower one by itself, but only once it has saved something.
 
 ## Try to break it
