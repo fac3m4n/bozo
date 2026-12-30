@@ -379,7 +379,20 @@ impl Cluster for Virtax {
         {
             let _ = tokio::time::timeout(Duration::from_secs(2), self.mark(id, Some(on.as_ref()))).await;
         }
-        self.became(id, self.client.machine(id).hibernate().wait().await).await
+        let did = self.became(id, self.client.machine(id).hibernate().wait().await).await;
+        // The call can fail though the hibernation goes on: the control node was not to be reached for a while, or it
+        // had been asked already. What the cluster says of the machine counts then, and asking again would not help.
+        if !matches!(did, Did::Not(_)) {
+            return did;
+        }
+        loop {
+            match self.client.machines().get(id).await {
+                Ok(machine) if machine.phase == Phase::Hibernated => return Did::Done,
+                Ok(machine) if machine.wanted == Phase::Hibernated => {}
+                _ => return did,
+            }
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
     }
 
     async fn wake(&self, id: &str) -> Did {

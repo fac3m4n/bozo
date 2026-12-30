@@ -53,6 +53,8 @@ pool() {
     local card; card=$(card "$ctl")
     ssh "$ctl" "sudo bash -s" <<EOF
 set -euo pipefail
+# An update that restarts the network takes the second address away, and the ingress node then never comes up again.
+systemctl disable -q --now unattended-upgrades apt-daily.timer apt-daily-upgrade.timer 2> /dev/null || true
 modinfo nvmet-tcp > /dev/null 2>&1 || { apt-get update -qq; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq linux-modules-extra-\$(uname -r) > /dev/null; }
 ip addr replace $INGRESS/24 dev $card
 cat > /etc/netplan/90-ingress.yaml <<NET
