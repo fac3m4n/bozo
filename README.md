@@ -64,6 +64,23 @@ bozo uses the first for as long as it can still fall back on the second:
 5. **Wake** them on servers with room. If the server dies first, the bozo on another server does it: each sleeping machine carries a label that says it is to be woken.
 6. **Clear.** Virtax itself confirms that the server holds nothing any more, unwritten disk data included.
 
+## What it uses of Virtax
+
+bozo is a service on every worker, beside a released Virtax. There is no fork and no patch.
+
+| Of Virtax | What for |
+|---|---|
+| Live move | Machines that go on running, and keep their connections |
+| Hibernate and wake | The safety net: memory goes to the shared pool, and needs no free server |
+| Points | Memory saved ahead of a notice. What a point has kept is not saved again |
+| The kernel module, by its own interface | How much each machine has not saved, to the page. The API does not say it |
+| Labels | What a dying server leaves behind for the others: "wake this machine" |
+| The file API into a machine | How much memory it uses and how busy it is, with nothing installed there |
+| `exclude`, and what each worker says of its memory | Nothing new lands on the dying server, and nothing wakes where there is no room |
+| `drain` | Only at the very end, on the empty server: Virtax then says itself that no write to a disk is left there |
+
+The order, the pace, the deadline and the choice between moving and hibernating are bozo's own ([src/rescue.rs](src/rescue.rs), [src/guard.rs](src/guard.rs)).
+
 ## Run it
 
 You need a Virtax 0.1.26 cluster with a shared pool and at least two workers.
@@ -114,6 +131,8 @@ CALLS=1 lab/gate bozo 30     # with a connection held open to every machine
 - **Fix EC2.** With nested virtualization on Intel, Virtax machines there can stop by themselves, with or without bozo ([issue 3000](https://github.com/boxd-sh/virtax/issues/3000)). [lab/pin](lab/pin) stopped that in our tests ([numbers](results/ec2-stops/README.md)).
 
 ## What is new
+
+Everything in this repository was written during the hackathon, except what [Licence](#licence) names.
 
 Leaving a spot server is not a new idea: Exostellar, MemVerge and Cast AI sell it for other platforms ([who does what](docs/research/prior-art.md)). We found nobody who offers these together, and nothing like it for Virtax:
 
