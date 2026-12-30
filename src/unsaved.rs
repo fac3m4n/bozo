@@ -121,6 +121,21 @@ pub fn sent_mib() -> Option<f64> {
     (!sent.is_empty()).then(|| sent.iter().sum::<u64>() as f64 / f64::from(1 << 20))
 }
 
+/// The time this server's processors have had so far, and how much of it nobody used, from `/proc/stat`.
+pub fn processor_time() -> Option<(u64, u64)> {
+    times_of(&std::fs::read_to_string("/proc/stat").ok()?)
+}
+
+fn times_of(stat: &str) -> Option<(u64, u64)> {
+    let mut words = stat.lines().next()?.split_whitespace();
+    if words.next()? != "cpu" {
+        return None;
+    }
+    // The first eight: what guests had is counted among them already.
+    let times: Vec<u64> = words.take(8).map_while(|word| word.parse().ok()).collect();
+    (times.len() == 8).then(|| (times.iter().sum(), times[3] + times[4]))
+}
+
 /// The part of this server's memory that it could still give out, from 0 to 1.
 pub fn memory_left() -> Option<f64> {
     left_of(&std::fs::read_to_string("/proc/meminfo").ok()?)
@@ -144,7 +159,14 @@ fn machine_of(layer: &[u8]) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{left_of, machine_of};
+    use super::{left_of, machine_of, times_of};
+
+    #[test]
+    fn the_processors_time_is_read() {
+        assert_eq!(times_of("cpu  10 0 20 60 5 0 5 0 9 0\ncpu0 1\n"), Some((100, 65)));
+        assert_eq!(times_of("cpu 1 2 3\n"), None);
+        assert_eq!(times_of(""), None);
+    }
 
     #[test]
     fn the_memory_that_is_left_is_read() {

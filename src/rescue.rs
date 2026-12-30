@@ -96,6 +96,11 @@ pub enum Event {
         machine: String,
         why: String,
     },
+    /// The server has no processor time left. Moves would crawl, so all machines are hibernated at once: each one that
+    /// stops leaves more time for saving the others.
+    Overloaded {
+        idle: f64,
+    },
     /// These cannot be moved in time any more, and are hibernated.
     Sleeping {
         machines: Vec<String>,
@@ -148,6 +153,9 @@ pub struct Report {
 }
 
 const TELLS_SPEED_MIB: f64 = 256.0;
+
+/// A server with less of its processors' time to spare than this is overloaded.
+const IDLE: f64 = 0.05;
 
 /// How long each step of finding out how fast a server can send takes.
 const STEP: Duration = Duration::from_millis(500);
@@ -234,7 +242,12 @@ pub async fn rescue<C: Cluster>(
         },
     );
 
-    let mut ordered = ask(cluster, all.clone(), settings.ask_for).await;
+    let (mut ordered, idle) = if all.is_empty() {
+        (Vec::new(), None)
+    } else {
+        tokio::join!(ask(cluster, all.clone(), settings.ask_for), cluster.idle())
+    };
+    let overloaded = idle.is_some_and(|idle| idle < IDLE);
     say(
         begun.elapsed().as_secs_f64(),
         Event::Asked {
@@ -245,7 +258,10 @@ pub async fn rescue<C: Cluster>(
     );
     // Calm ones first, and of those the small ones: the most machines that never stop.
     ordered.sort_by_key(|one| (!one.calm(), one.carries_mib(), one.id.clone()));
-    let (only_sleep, may_move): (Vec<_>, Vec<_>) = ordered.into_iter().partition(|one| one.only_sleep);
+    if let Some(idle) = idle.filter(|_| overloaded) {
+        say(begun.elapsed().as_secs_f64(), Event::Overloaded { idle });
+    }
+    let (only_sleep, may_move): (Vec<_>, Vec<_>) = ordered.into_iter().partition(|one| one.only_sleep || overloaded);
     let mut waiting: VecDeque<Subject> = may_move.into();
     let mut to_sleep: VecDeque<Subject> = only_sleep.into();
     let mut moving: BTreeMap<String, u64> = BTreeMap::new();
@@ -368,7 +384,7 @@ pub async fn rescue<C: Cluster>(
         let fits_mib = (time.as_secs_f64() * save_mib_s) as u64;
         // Were it much slower than thought, would there still be time for all? Then there is no need to measure first.
         let sure = at_risk as f64 <= 0.4 * fits_mib as f64;
-        let at_once = if sent_mib.is_none() || sure {
+        let at_once = if sent_mib.is_none() || sure || overloaded {
             settings.sleeps_at_once
         } else {
             settings.sleeps_at_once.min(sending.at_once)

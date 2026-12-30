@@ -39,6 +39,9 @@ struct State {
     sleep_fails: usize,
     /// What of each machine is in the pool already, when the rescue runs where that is known.
     kept: Option<u64>,
+    /// The machines use all of the processors, and leave the more for sending the fewer of them run.
+    overloaded: bool,
+    stopped: usize,
     /// What the server has sent, which is only known where that is.
     sent_mib: f64,
 }
@@ -72,6 +75,8 @@ impl Fake {
             stubborn: Vec::new(),
             sleep_fails: 0,
             kept: None,
+            overloaded: false,
+            stopped: 0,
             sent_mib: 0.0,
         })))
     }
@@ -92,7 +97,12 @@ impl Fake {
         while left > 0.0 {
             let part = {
                 let state = self.0.lock().unwrap();
-                (state.mib_s / state.busy as f64).min(state.each_mib_s)
+                let free = if state.overloaded {
+                    0.1 + 0.9 * state.stopped as f64 / state.machines.len() as f64
+                } else {
+                    1.0
+                };
+                (state.mib_s * free / state.busy as f64).min(state.each_mib_s)
             };
             left -= part * use_of_it * 0.05;
             self.0.lock().unwrap().sent_mib += part * 0.05;
@@ -144,6 +154,12 @@ impl Cluster for Fake {
         )
     }
 
+    async fn idle(&self) -> Option<f64> {
+        sleep(Duration::from_secs(1)).await;
+        let state = self.0.lock().unwrap();
+        state.kept.map(|_| if state.overloaded { 0.0 } else { 0.5 })
+    }
+
     async fn sent_mib(&self) -> Option<f64> {
         let state = self.0.lock().unwrap();
         state.kept.map(|_| state.sent_mib)
@@ -186,6 +202,7 @@ impl Cluster for Fake {
             return Did::Not("the pool did not answer".into());
         }
         sleep(Duration::from_millis(300)).await;
+        self.0.lock().unwrap().stopped += 1;
         let left = self.memory(id) - self.0.lock().unwrap().kept.unwrap_or(0);
         if self.send(left, 1.0).await {
             self.put(id, Whereabouts::Asleep);
@@ -316,6 +333,23 @@ async fn a_few_slow_machines_are_not_taken_for_a_slow_server() {
     let report = rescue(&fake, "w0", &settings, |_, _| {}).await.unwrap();
     assert!(report.lost.is_empty(), "{report:?}");
     assert!(report.empty_after_s.is_some_and(|after| after < 17.0), "{report:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_overloaded_server_is_relieved_first() {
+    // As in results/hundred: 100 machines that leave the server no processor time, and two minutes.
+    let mut lost = Vec::new();
+    for says_so in [false, true] {
+        let fake = Fake::new(&[96; 100], 120).with(|state| {
+            (state.mib_s, state.moves_use, state.overloaded) = (150.0, 0.3, true);
+            state.kept = says_so.then_some(19);
+        });
+        let report = rescue(&fake, "w0", &Settings::new(Duration::from_secs(120)), |_, _| {})
+            .await
+            .unwrap();
+        lost.push(report.lost.len());
+    }
+    assert!(lost[0] > 0 && lost[1] == 0, "{lost:?}");
 }
 
 #[tokio::test(start_paused = true)]

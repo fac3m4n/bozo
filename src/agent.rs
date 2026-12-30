@@ -16,7 +16,7 @@ use crate::rescue::{Event, Report, Settings, rescue};
 use crate::virtax::Virtax;
 
 const LOOK_EVERY: Duration = Duration::from_secs(1);
-const TEND_EVERY: Duration = Duration::from_secs(5);
+const TEND_EVERY: Duration = Duration::from_secs(2);
 const GUARD_EVERY: Duration = Duration::from_secs(2);
 /// A point that takes longer than this is not waited for: it would have been no help in a notice either.
 const POINT_WITHIN: Duration = Duration::from_secs(120);

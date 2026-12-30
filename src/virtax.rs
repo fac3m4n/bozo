@@ -98,6 +98,23 @@ impl Virtax {
     }
 }
 
+/// What a machine takes of its worker beside its memory, in MiB.
+const BESIDE_MIB: u64 = 64;
+
+/// The part of a worker's memory that is left free when machines are woken there.
+const SPARE: f64 = 0.15;
+
+/// So many machines are woken at once by the agents.
+const WAKES_AT_ONCE: usize = 4;
+
+/// The MiB that machines woken on a worker may still take. Virtax itself lets a worker that puts memory away be given
+/// more than it has. Many machines woken there at once need all of theirs at once, and the kernel ends some of them.
+/// What is in use is told with some delay, and what is given at once, so both have to leave room.
+fn room_mib(total: u64, in_use: u64, given: u64) -> u64 {
+    let may = (total as f64 * (1.0 - SPARE)) as u64;
+    may.saturating_sub(in_use.max(given)) >> 20
+}
+
 fn did(arrival: Result<Arrival, Error>) -> Did {
     match arrival {
         Ok(Arrival::Arrived(_)) => Did::Done,
@@ -190,6 +207,27 @@ impl Virtax {
             .min())
     }
 
+    /// The most room that one worker has for machines that are woken. A worker that has not said counts for nothing.
+    async fn most_room_mib(&self) -> Result<u64, Error> {
+        let nodes = self.client.nodes().await?;
+        Ok(nodes
+            .members
+            .iter()
+            .filter_map(|member| match member {
+                Member::Worker(worker)
+                    if worker.health == Health::Alive
+                        && worker.membership == Membership::Serving
+                        && worker.placement == Placement::Included =>
+                {
+                    let given = worker.memory_given.map_or(0, |given| given.get());
+                    Some(room_mib(worker.memory_total?.get(), worker.memory_in_use?.get(), given))
+                }
+                _ => None,
+            })
+            .max()
+            .unwrap_or(0))
+    }
+
     /// Wakes every marked machine that sleeps, and takes the mark from those that run. Says which it asked to wake.
     pub async fn tend(&self) -> anyhow::Result<Vec<String>> {
         let mut woken = Vec::new();
@@ -208,6 +246,10 @@ impl Virtax {
                     .iter()
                     .any(|one| one.on.as_ref().is_some_and(|on| on.as_str() == name))
         };
+        let mut waking = machines
+            .iter()
+            .filter(|one| one.phase == Phase::Hibernated && one.wanted == Phase::Running)
+            .count();
         for machine in &machines {
             if !machine.labels.contains_key(MARK) {
                 continue;
@@ -218,7 +260,12 @@ impl Virtax {
                     if !machine.labels.get(MARK).is_some_and(|from| rescuing(from)) =>
                 {
                     // No room now, or somebody else was quicker: it is looked at again at the next turn.
-                    if self.client.machine(&machine.id).wake().await.is_ok() {
+                    let needs = machine.shape.memory.get().div_ceil(1 << 20) + BESIDE_MIB;
+                    if waking < WAKES_AT_ONCE
+                        && self.most_room_mib().await? >= needs
+                        && self.client.machine(&machine.id).wake().await.is_ok()
+                    {
+                        waking += 1;
                         woken.push(id);
                     }
                 }
@@ -300,6 +347,15 @@ impl Cluster for Virtax {
         Some(unsaved)
     }
 
+    async fn idle(&self) -> Option<f64> {
+        self.here.as_ref()?;
+        let (all, unused) = crate::unsaved::processor_time()?;
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let (all_now, unused_now) = crate::unsaved::processor_time()?;
+        let passed = all_now.checked_sub(all).filter(|passed| *passed > 0)?;
+        Some(unused_now.saturating_sub(unused) as f64 / passed as f64)
+    }
+
     async fn sent_mib(&self) -> Option<f64> {
         self.here.as_ref()?;
         crate::unsaved::sent_mib()
@@ -321,6 +377,14 @@ impl Cluster for Virtax {
     }
 
     async fn wake(&self, id: &str) -> Did {
+        // Asleep in the pool it is safe. On a worker that runs out of memory it is not.
+        if let (Ok(machine), Ok(room)) = (self.client.machines().get(id).await, self.most_room_mib().await)
+            && machine.phase == Phase::Hibernated
+            && machine.wanted == Phase::Hibernated
+            && room < machine.shape.memory.get().div_ceil(1 << 20) + BESIDE_MIB
+        {
+            return Did::NoRoom;
+        }
         let did = self.became(id, self.client.machine(id).wake().wait().await).await;
         // An agent may have been quicker. What counts is that it runs.
         let runs = matches!(self.whereabouts(id).await, Ok(Whereabouts::On(_)));
@@ -350,6 +414,16 @@ impl Cluster for Virtax {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_worker_is_never_filled_to_the_brim() {
+        const GIB: u64 = 1 << 30;
+        assert_eq!(room_mib(8 * GIB, 2 * GIB, 0), 4915);
+        // Given already, though it is not in use yet.
+        assert_eq!(room_mib(8 * GIB, 2 * GIB, 6 * GIB), 819);
+        assert_eq!(room_mib(8 * GIB, 7 * GIB, 0), 0);
+        assert_eq!(room_mib(0, 0, 0), 0);
+    }
 
     #[test]
     fn a_machines_own_words_are_read() {
