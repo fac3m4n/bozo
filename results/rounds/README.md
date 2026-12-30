@@ -77,3 +77,9 @@ bozo was not good at it either: it went on asking for a hibernation that was und
 **On purpose.** We then stopped the control node for 9 s, 4 s after the notice, with 14 machines, 30 s, and full neighbours, three times (`2026-12-30-frozen-control.jsonl`): 14 of 14 each time, and the server was empty after 18.5, 18.7 and 19.4 s. A cluster with three control nodes would not stand still in that case. Ours has one.
 
 In round 2 of the same seed one machine had its token and counted, and did not say within 60 s whether its memory was right. We do not know why.
+
+## Two disks that were called wrong
+
+In round 3 of seed 7 ([raw](2026-12-30-seed-7-first-3.jsonl)) the test said that the disks of two machines were wrong. A disk that is really wrong would be the worst that can happen here, so everything else waited for this.
+
+The test had given each disk 20 s to be read and compared, had just begun to ask 8 machines at once, and did not tell a wrong checksum from none in time. Now it does, and keeps what the disk said. The same round was then run eight times ([raw](2026-12-30-disks-again.jsonl)), and on EC2 22 machines three times with the server killed the moment it was empty ([raw](../connections/2026-12-30-killed-when-empty.jsonl)): **all 178 disks were right.** So we think that the two were slow, and cannot prove it, as they were removed before we could look.
