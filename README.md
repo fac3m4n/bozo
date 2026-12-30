@@ -70,7 +70,11 @@ These are uses it is made for. What we tested are machines of our own making: id
 | `m7i.2xlarge`, 32 GiB | $0.428 | $0.091 | 79% |
 | `m7i.metal-24xl`, 384 GiB, bare metal | $5.14 | $0.52 | 90% |
 
-**An example:** four regular workers `r7i.large` cost $411 a month. One regular worker and four on spot cost about $162, **61% less**, and have one worker more, so that there is room when one is taken back. The control node, the pool and the network come on top in both cases.
+**An example:** four regular workers `r7i.large` cost $411 a month. One regular worker and four on spot cost about $162, **about 60% less**, and have one worker more, so that there is room when one is taken back. The control node, the pool and the network come on top in both cases.
+
+Virtax itself is free for individuals, research and small companies. Larger ones pay [from $25 a month for each vCPU of a worker](https://virtax.dev/pricing/), and one worker more costs that too: the same example is then $611 against $412, 33% less. The larger the servers' memory, the more is saved.
+
+**Which clouds:** AWS and Google Cloud notices are built in, Google's tested without a server only. For any other, a script of a few lines writes the seconds that are left into a file (`--cloud file`). Where servers are never taken back, bozo saves nothing.
 
 Prices from `scripts/spot-prices`, 30 December 2026 ([all](results/spot-prices-2026-12-30.txt)), with 730 hours a month. They change all the time, and differ by region. If a cloud takes back several servers at once, there may be no room for all: then machines sleep in the pool until there is.
 
