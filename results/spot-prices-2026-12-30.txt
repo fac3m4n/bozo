@@ -1,0 +1,7 @@
+eu-north-1, 2026-12-30
+type               vCPU       GiB regular $/h  spot mean  spot most   less
+r7i.large             2        16     0.1407     0.0204     0.0261    86%
+m7i-flex.large        2         8     0.1017     0.0207     0.0256    80%
+m7i.2xlarge           8        32     0.4284     0.0914     0.1109    79%
+m7i.metal-24xl       96       384     5.1408     0.5154     0.5454    90%
+r7i.metal-24xl       96       768     6.7536     0.7797     1.2241    88%

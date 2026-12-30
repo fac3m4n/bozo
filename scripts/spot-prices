@@ -1,0 +1,26 @@
+#!/bin/sh
+# What servers cost on EC2 as regular ones and as spot ones, for the README. Asks AWS and makes nothing.
+#   scripts/spot-prices [TYPE...]      the mean spot price of the last 30 days, all zones of the Region together
+set -eu
+export AWS_REGION="${AWS_REGION:-eu-north-1}" AWS_PAGER=""
+[ $# -gt 0 ] || set -- r7i.large m7i-flex.large m7i.2xlarge m7i.metal-24xl r7i.metal-24xl
+since=$(date -u -v-30d +%Y-%m-%dT00:00:00 2> /dev/null || date -u -d '-30 days' +%Y-%m-%dT00:00:00)
+printf '%s, %s\n%-16s %6s %9s %10s %10s %10s %6s\n' "$AWS_REGION" "$(date -u +%Y-%m-%d)" type vCPU GiB "regular \$/h" "spot mean" "spot most" less
+for type in "$@"; do
+    size=$(aws ec2 describe-instance-types --instance-types "$type" --query 'InstanceTypes[0].[VCpuInfo.DefaultVCpus,MemoryInfo.SizeInMiB]' --output text 2> /dev/null) || { echo "$type: not here"; continue; }
+    regular=$(aws pricing get-products --region us-east-1 --service-code AmazonEC2 --filters \
+        "Type=TERM_MATCH,Field=instanceType,Value=$type" "Type=TERM_MATCH,Field=regionCode,Value=$AWS_REGION" \
+        Type=TERM_MATCH,Field=operatingSystem,Value=Linux Type=TERM_MATCH,Field=tenancy,Value=Shared \
+        Type=TERM_MATCH,Field=preInstalledSw,Value=NA Type=TERM_MATCH,Field=capacitystatus,Value=Used \
+        --query 'PriceList[0]' --output text | jq -r '[.terms.OnDemand[].priceDimensions[].pricePerUnit.USD][0]')
+    aws ec2 describe-spot-price-history --instance-types "$type" --product-descriptions Linux/UNIX --start-time "$since" --output json |
+        jq -r --arg type "$type" --arg size "$size" --arg regular "$regular" --argjson now "$(date +%s)" --arg since "$since" '
+            # Each price holds until the next one of its zone.
+            ($since + "Z" | fromdate) as $first
+            | [.SpotPriceHistory | group_by(.AvailabilityZone)[] | map({at: ([(.Timestamp | sub("\\+00:00$"; "Z") | fromdate), $first] | max), price: (.SpotPrice | tonumber)}) | sort_by(.at)
+                | . as $all | range(length) | {price: $all[.].price, for: (($all[. + 1].at // $now) - $all[.].at)}]
+            | if length == 0 then "\($type) \($size) \($regular) - - -" else
+                ((map(.price * .for) | add) / (map(.for) | add)) as $mean
+                | "\($type) \($size) \($regular) \($mean) \(map(.price) | max) \(100 * (1 - $mean / ($regular | tonumber)))" end' |
+        awk '$5 == "-" { printf "%-16s %6d %9d %10.4f  no spot price\n", $1, $2, $3 / 1024, $4; next } { printf "%-16s %6d %9d %10.4f %10.4f %10.4f %5.0f%%\n", $1, $2, $3 / 1024, $4, $5, $6, $7 }'
+done

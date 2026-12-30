@@ -46,6 +46,34 @@ This is no fault of drain. It is made for upkeep, where nobody is in a hurry: it
 | without the guard, not told, 2 runs | 5.2 GB | 0, 0 |
 | `vx node drain`, 1 run | 5.2 GB | 0 |
 
+## What it is for
+
+Spot servers cost much less, but whatever has something in memory could not run there. With bozo it can: when the cloud takes a server back, its machines go on elsewhere.
+
+| Runs well on spot with bozo | Why it could not before |
+|---|---|
+| Sandboxes for AI agents, development machines | Hours of work and open sessions are in memory |
+| Long builds, tests, simulations, batch jobs | An interruption means starting over |
+| Web servers, chat and game servers | Every user is thrown out |
+| Caches and in-memory data, such as Valkey | An empty cache after each interruption |
+| Test and staging databases | A crash and a recovery each time |
+
+**Keep on regular servers:** Virtax's control node and the shared pool. All disks, and the memory of machines that sleep, are in the pool, so it must not go away. The same goes for a production database that has no replica, as a notice may fail to come, and for anything that cannot bear a pause of some seconds.
+
+These are uses it is made for. What we tested are machines of our own making: idle ones, one that writes to memory all the time, disks, and open connections.
+
+### What it saves
+
+| EC2 in eu-north-1 | Regular | Spot, mean of 30 days | Less |
+|---|---|---|---|
+| `r7i.large`, 16 GiB | $0.141 an hour | $0.020 | 86% |
+| `m7i.2xlarge`, 32 GiB | $0.428 | $0.091 | 79% |
+| `m7i.metal-24xl`, 384 GiB, bare metal | $5.14 | $0.52 | 90% |
+
+**An example:** four regular workers `r7i.large` cost $411 a month. One regular worker and four on spot cost about $162, **61% less**, and have one worker more, so that there is room when one is taken back. The control node, the pool and the network come on top in both cases.
+
+Prices from `scripts/spot-prices`, 30 December 2026 ([all](results/spot-prices-2026-12-30.txt)), with 730 hours a month. They change all the time, and differ by region. If a cloud takes back several servers at once, there may be no room for all: then machines sleep in the pool until there is.
+
 ## How it works
 
 A machine can leave a server in two ways, and each has a catch:
