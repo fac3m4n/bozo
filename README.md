@@ -29,6 +29,8 @@ Made for the virtax holiday hackathon, December 2026.
 
 **100 machines on one server**, with a notice of 2 minutes: bozo saved all 100 and kept all 100 connections, twice. `vx node drain` saved 1. They leave their server no processor time, so bozo has to put them all to sleep: a connection is silent for about 40 s in the median, and for up to 2.6 minutes ([details](results/hundred/README.md)).
 
+**And again and again:** in 40 random rounds with the final version, each with other machines, notices and neighbours, all 558 machines survived the death of their server. Earlier versions lost machines in such rounds. [What went wrong, and what was changed](results/rounds/README.md), is written down.
+
 This is no fault of drain. It is made for upkeep, where nobody is in a hurry: it begins at most 2 moves every 5 seconds.
 
 [All results](results/), with the raw lines, the runs that went wrong, and what was not tested.
