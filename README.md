@@ -1,6 +1,6 @@
 # bozo
 
-A cloud can take a spot server back with as little as 30 seconds of notice. bozo gets every running [Virtax](https://github.com/boxd-sh/virtax) machine off it before then, with what it had in memory.
+A cloud can take a spot server back with as little as 30 seconds of notice. bozo gets every running [Virtax](https://github.com/boxd-sh/virtax) machine off it before then, with what it had in memory and with its connections open.
 
 Made for the virtax holiday hackathon, December 2026.
 
@@ -14,6 +14,16 @@ Made for the virtax holiday hackathon, December 2026.
 | `vx node drain`, 4 runs | 12, 12, 12, 12 | 12, 12, 12, 12 | never |
 
 `m7i-flex.large`, nested virtualization, virtax 0.1.25, 64 MiB of random memory in each machine. The first version of bozo saved 22 as well, but had to put 21 of them to sleep.
+
+**Connections stay open.** With a client connected to each of the 22 machines, on virtax 0.1.26:
+
+| The same servers | Saved of 22 | Connections kept of 22 | Pause, median |
+|---|---|---|---|
+| bozo's agent, 3 runs | 22, 22, 22 | **22, 22, 22** | 0.2 s |
+| bozo's agent, and **AWS terminates the server** at the deadline, 1 run | 22 | **22** | 0.2 s |
+| `vx node drain`, 2 runs | 12, 12 | 12, 12 | 0.2 s |
+
+45 machines on one server kept all 45 connections too, with a notice of 60 s ([details](results/connections/README.md)).
 
 This is no fault of drain. It is made for upkeep, where nobody is in a hurry: it begins at most 2 moves every 5 seconds.
 
@@ -84,6 +94,7 @@ lab/gate drain 30            # the same with virtax's own drain
 FULL=1 lab/gate bozo 30      # no other server has room
 BUSY=1 lab/gate bozo 60 14   # one machine of 2.5 GiB never stops writing to memory
 CUT=empty lab/gate bozo 30   # killed the moment bozo says "empty"
+CALLS=1 lab/gate bozo 30     # with a connection held open to every machine
 ```
 
 `lab/host` makes the servers as VMs on one large machine, and `lab/aws` makes them on EC2 (about $0.41 an hour). The tests in `tests/` run 2,000 random rescues against a made-up cluster in about 13 seconds: `cargo test`.
