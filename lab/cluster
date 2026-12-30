@@ -18,8 +18,15 @@ cluster=$lab/cluster
 bin=$lab/bin
 subsystem=nqn.2026-12.lab:pool
 # lab/aws writes its own servers' addresses to this file.
+# VIRTAX=0.1.27 there installs that release. boxd's kernels cannot run it yet (30 December 2026).
 NODES="ctl=10.77.0.10 w0=10.77.0.20 w1=10.77.0.21 w2=10.77.0.22" INGRESS=10.77.0.11 POOL=/dev/disk/by-id/virtio-pool KEEP=4GiB
 [[ ! -f $lab/nodes ]] || . "$lab/nodes"
+if [[ ${VIRTAX:-} == 0.1.27 ]]; then
+    version=0.1.27
+    installer_sha=8effa1890d49fe3a1490805761eccfdb0b20040fc9b2c67538a7976b8d211bdd
+    vx_sha=ca399501fcf9b8364fad522534290d08935079ad369d5fa97fb0ba3e8ff4679a
+    releases=https://storage.googleapis.com/virtax-releases/releases/$version
+fi
 read -ra nodes <<< "$NODES"
 ctl=${nodes[0]#*=}
 

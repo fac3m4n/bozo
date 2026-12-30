@@ -9,6 +9,7 @@
 #   lab/aws interrupt NAME   have EC2 itself give a spot server its notice of 2 minutes, and end it ($0.20)
 #   lab/aws down      remove all of it
 #
+# VIRTAX=0.1.27 installs that release, and not the one of the lab.
 # SPOT=1 makes w0 a spot instance. It needs the paid plan.
 # WORKER=r7i.large makes the workers of another type (16 GiB, $0.14 an hour each). 8 vCPUs in all are allowed.
 #
@@ -74,7 +75,7 @@ install() {
     ingress=$(of ctl 'NetworkInterfaces[0].PrivateIpAddresses[1].PrivateIpAddress')
     on ctl "mkdir -p lab bin; cat > lab/key; chmod 600 lab/key" < "$state/key"
     COPYFILE_DISABLE=1 tar --no-xattrs -czf - -C lab cluster gate cloud agents metadata dying pin waitpkg unsaved watch calls rounds show hurt -C ../deploy bozo-agent.service | on ctl "tar -xzf - -C bin; mv bin/cloud bin/lab"
-    printf 'NODES="%s"\nINGRESS=%s\nPOOL=/dev/disk/by-id/pool\nKEEP=%s\n' "$nodes" "$ingress" "$([[ $worker == *7i.large ]] && echo 12GiB || echo 4GiB)" | on ctl "cat > lab/nodes"
+    printf 'NODES="%s"\nINGRESS=%s\nPOOL=/dev/disk/by-id/pool\nKEEP=%s\nVIRTAX=%s\n' "$nodes" "$ingress" "$([[ $worker == *7i.large ]] && echo 12GiB || echo 4GiB)" "${VIRTAX:-}" | on ctl "cat > lab/nodes"
     # The volume that is not mounted is the pool.
     on ctl 'd=$(lsblk -dnpo NAME,SIZE | awk "\$2 == \"200G\" {print \$1}"); echo "KERNEL==\"$(basename $d)\", SYMLINK+=\"disk/by-id/pool\"" | sudo tee /etc/udev/rules.d/90-pool.rules > /dev/null; sudo udevadm control --reload; sudo udevadm trigger; sleep 1; ls -l /dev/disk/by-id/pool' >&2
     on ctl "bin/cluster up"
