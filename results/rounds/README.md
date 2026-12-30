@@ -84,3 +84,9 @@ In round 2 of the same seed one machine had its token and counted, and did not s
 In round 3 of seed 7 ([raw](2026-12-30-seed-7-first-3.jsonl)) the test said that the disks of two machines were wrong. A disk that is really wrong would be the worst that can happen here, so everything else waited for this.
 
 The test had given each disk 20 s to be read and compared, had just begun to ask 8 machines at once, and did not tell a wrong checksum from none in time. Now it does, and keeps what the disk said. The same round was then run eight times ([raw](2026-12-30-disks-again.jsonl)), and on EC2 22 machines three times with the server killed the moment it was empty ([raw](../connections/2026-12-30-killed-when-empty.jsonl)): **all 178 disks were right.** So we think that the two were slow, and cannot prove it, as they were removed before we could look.
+
+## Half a minute in which nothing moved
+
+Round 50 of seed 9, in the night to 31 December: 5 of 22 machines were still on the server at its end. The notice was 60 s, and between 16 and 44 s after it no move and no hibernation ended ([bozo's log](lost-9-50/bozo.txt), [what was left](lost-9-50/left.txt)). Then 15 machines were saved within 7 s, and the time was up for the rest.
+
+All four servers of the lab wrote almost nothing to their logs in that time, those that had no part in the rescue too, and transfers between them broke off. They are VMs on one shared machine, so we think that this machine stood still. We have no measurement that proves it. Ten seconds more would have been enough. A cloud's servers do not share a host like that, but bozo has no answer to a network or a pool that stops for half of the notice.
