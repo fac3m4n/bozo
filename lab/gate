@@ -244,44 +244,53 @@ if [[ -n ${FULL:-} ]]; then
 fi
 sleep 8
 marks=$(machines '[.machines[] | select(.labels["bozo.wake"] != null)] | length') owners=$(machines '[.machines[] | select(.labels.owner == "gate")] | length')
-survived=0 disks_wrong=0 disks_unknown=0 late=0
-for id in $(machines ".machines[] | select(.on != null and .on != \"$from\") | .id"); do
+# What became of a machine: a file of verdicts, as several are asked at once.
+check() {
+    local id=$1 try first second memory node
     # A server that has just taken many machines in is slow for a while. One that needs more than a first try is
     # counted as late, and one that says nothing for a minute as lost.
     for try in 1 2 3 4 5 6; do
         first=$(timeout 10 vx machine exec "$id" -- cat /dev/shm/token /dev/shm/n 2> /dev/null)
         [[ -z $first ]] || break
-        (( try > 1 )) || late=$((late + 1))
+        (( try > 1 )) || echo late >> "$notes/verdict.$id"
         sleep 1
     done
-    [[ -n $first && $(head -1 <<< "$first") == $(head -1 "$notes/before.$id") ]] || { say "$id does not answer, or not with its token"; continue; }
+    [[ -n $first && $(head -1 <<< "$first") == $(head -1 "$notes/before.$id") ]] || { say "$id does not answer, or not with its token"; return; }
     for try in 1 2 3 4 5 6; do
         sleep 0.5
         second=$(timeout 10 vx machine exec "$id" -- cat /dev/shm/n 2> /dev/null)
         (( ${second:-0} <= $(sed -n 2p <<< "$first") )) || break
         sleep "$try"
     done
-    (( ${second:-0} > $(sed -n 2p <<< "$first") )) || { say "$id does not go on counting"; continue; }
+    (( ${second:-0} > $(sed -n 2p <<< "$first") )) || { say "$id does not go on counting"; return; }
     # A machine that cannot answer is not one that remembers wrongly. Neither counts as saved.
     for try in 1 2 3; do
         memory=$(timeout 60 vx machine exec "$id" -- sh -c 'if [ -e /dev/shm/sum ]; then md5sum -c /dev/shm/sum 2>&1; else echo OK; fi' 2> /dev/null)
         [[ -z $memory ]] || break
         # What is known of it now is not known later: the next round removes it.
-        (( try > 1 )) || late=$((late + 1))
+        (( try > 1 )) || echo late >> "$notes/verdict.$id"
         say "$id did not say within 60 s whether its memory is right (try $try)"
         { vx machine get "$id"; timeout 10 vx machine exec "$id" -- sh -c 'uptime; head -5 /proc/meminfo; ps' ; } > "$notes/slow.$id.$try" 2>&1
         for node in $NODES; do ssh -o ConnectTimeout=3 "${node#*=}" 'hostname; uptime; free -m | sed -n 2p; cat /proc/pressure/memory /proc/pressure/io' >> "$notes/slow.$id.$try" 2>&1; done
     done
-    if [[ $memory == *FAILED* ]]; then say "the memory of $id is wrong"; continue; fi
-    [[ $memory == *OK* ]] || { say "$id never said whether its memory is right"; continue; }
+    if [[ $memory == *FAILED* ]]; then say "the memory of $id is wrong"; return; fi
+    [[ $memory == *OK* ]] || { say "$id never said whether its memory is right"; return; }
     if ! timeout 10 vx machine exec "$id" -- test -s /dev/shm/late > /dev/null 2>&1; then
         # Its last write was never over, so nobody knows what the disk should hold.
-        disks_unknown=$((disks_unknown + 1)); survived=$((survived + 1)); continue
+        printf 'disk unknown\nsurvived\n' >> "$notes/verdict.$id"; return
     fi
     timeout 20 vx machine exec "$id" -- sh -c 'echo 3 > /proc/sys/vm/drop_caches; md5sum -c /dev/shm/late' > /dev/null 2>&1 \
-        || { disks_wrong=$((disks_wrong + 1)); say "the disk of $id is wrong"; continue; }
-    survived=$((survived + 1))
+        || { echo 'disk wrong' >> "$notes/verdict.$id"; say "the disk of $id is wrong"; return; }
+    echo survived >> "$notes/verdict.$id"
+}
+for id in $(machines ".machines[] | select(.on != null and .on != \"$from\") | .id"); do
+    check "$id" &
+    while (( $(jobs -rp | wc -l) >= 8 )); do sleep 0.1; done
 done
+wait
+said() { cat "$notes"/verdict.* 2> /dev/null | grep -cx "$1"; }
+survived=$(said survived) disks_wrong=$(said 'disk wrong') disks_unknown=$(said 'disk unknown')
+late=$(grep -lx late "$notes"/verdict.* 2> /dev/null | wc -l)
 [[ -z ${CALLS:-} ]] || let_go
 steal=$(vmstat 1 2 | tail -1 | awk '{print $17}')
 jq -nc --arg way "$way" --argjson notice "$notice" --argjson machines "$count" --argjson ballast "$ballast" \
