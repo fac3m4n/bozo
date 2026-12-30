@@ -1,0 +1,233 @@
+1798599591.301075 w0 bozo[946]: the server is taken back in 120 s
+1798599591.311563 w0 bozo[946]: {"at_s":0.01,"deadline_s":109.699817823,"machines":100,"mib":9600,"what":"began"}
+1798599593.316705 w0 bozo[946]: {"at_s":2.015,"busy":0,"carry_mib":9600,"said":0,"what":"asked"}
+1798599593.316705 w0 bozo[946]: {"at_s":2.015,"idle":0.0,"what":"overloaded"}
+1798599620.443909 w0 bozo[946]: {"at_s":29.143,"machine":"g59","took_s":27.123960439,"what":"slept"}
+1798599620.444797 w0 bozo[946]: {"at_s":29.144,"machine":"g88","took_s":27.124071477,"what":"slept"}
+1798599620.444939 w0 bozo[946]: {"at_s":29.144,"machine":"g37","took_s":27.124045995,"what":"slept"}
+1798599623.535902 w0 bozo[946]: {"at_s":32.23,"machine":"g65","took_s":30.211517438,"what":"slept"}
+1798599623.535902 w0 bozo[946]: {"at_s":32.231,"machine":"g55","took_s":30.212488871,"what":"slept"}
+1798599623.535902 w0 bozo[946]: {"at_s":32.232,"machine":"g93","took_s":30.211479171,"what":"slept"}
+1798599623.535902 w0 bozo[946]: {"at_s":32.232,"machine":"g47","took_s":30.211533136,"what":"slept"}
+1798599623.535902 w0 bozo[946]: {"at_s":32.233,"machine":"g57","took_s":30.211661634,"what":"slept"}
+1798599623.535902 w0 bozo[946]: {"at_s":32.233,"machine":"g26","took_s":30.212044516,"what":"slept"}
+1798599623.535902 w0 bozo[946]: {"at_s":32.234,"machine":"g94","took_s":30.214352965,"what":"slept"}
+1798599623.535902 w0 bozo[946]: {"at_s":32.234,"machine":"g42","took_s":30.214367296,"what":"slept"}
+1798599623.535902 w0 bozo[946]: {"at_s":32.235,"machine":"g66","took_s":30.211801532,"what":"slept"}
+1798599625.575806 w0 bozo[946]: {"at_s":34.275,"machine":"g33","took_s":32.25673592,"what":"slept"}
+1798599625.576425 w0 bozo[946]: {"at_s":34.275,"machine":"g71","took_s":32.256760339,"what":"slept"}
+1798599626.747758 w0 bozo[946]: {"at_s":35.447,"machine":"g78","took_s":33.430461127,"what":"slept"}
+1798599626.748816 w0 bozo[946]: {"at_s":35.447,"machine":"g54","took_s":33.428995462,"what":"slept"}
+1798599626.748816 w0 bozo[946]: {"at_s":35.448,"machine":"g45","took_s":33.428970605,"what":"slept"}
+1798599626.984247 w0 bozo[946]: {"at_s":35.682,"machine":"g14","took_s":33.663706235,"what":"slept"}
+1798599626.984247 w0 bozo[946]: {"at_s":35.683,"machine":"g92","took_s":33.663612597,"what":"slept"}
+1798599628.112474 w0 bozo[946]: {"at_s":36.811,"machine":"g34","took_s":34.794370958,"what":"slept"}
+1798599628.446381 w0 bozo[946]: {"at_s":37.145,"machine":"g30","took_s":35.128031209,"what":"slept"}
+1798599628.446381 w0 bozo[946]: {"at_s":37.145,"machine":"g97","took_s":35.128849478,"what":"slept"}
+1798599629.377625 w0 bozo[946]: {"at_s":38.076,"machine":"g39","took_s":36.059795955,"what":"slept"}
+1798599629.380938 w0 bozo[946]: {"at_s":38.077,"machine":"g90","took_s":36.057493766,"what":"slept"}
+1798599631.785141 w0 bozo[946]: {"at_s":40.483,"machine":"g21","took_s":38.463999125,"what":"slept"}
+1798599631.785647 w0 bozo[946]: {"at_s":40.484,"machine":"g82","took_s":11.338753827,"what":"slept"}
+1798599634.987822 w0 bozo[946]: {"at_s":43.687,"machine":"g16","took_s":11.451419186,"what":"slept"}
+1798599635.694796 w0 bozo[946]: {"at_s":44.394,"machine":"g60","took_s":12.160263213,"what":"slept"}
+1798599636.601415 w0 bozo[946]: {"at_s":45.3,"machine":"g25","took_s":43.282221658,"what":"slept"}
+1798599636.602161 w0 bozo[946]: {"at_s":45.301,"machine":"g64","took_s":13.066774397,"what":"slept"}
+1798599636.602747 w0 bozo[946]: {"at_s":45.302,"machine":"g41","took_s":13.066853339,"what":"slept"}
+1798599636.602747 w0 bozo[946]: {"at_s":45.302,"machine":"g18","took_s":13.066847224,"what":"slept"}
+1798599637.200572 w0 bozo[946]: {"at_s":45.899,"machine":"g46","took_s":43.881024955,"what":"slept"}
+1798599637.505933 w0 bozo[946]: {"at_s":46.203,"machine":"g44","took_s":10.520513425,"what":"slept"}
+1798599637.505933 w0 bozo[946]: {"at_s":46.204,"machine":"g75","took_s":11.92842569,"what":"slept"}
+1798599637.505933 w0 bozo[946]: {"at_s":46.204,"machine":"g11","took_s":10.75609787,"what":"slept"}
+1798599638.469402 w0 bozo[946]: {"at_s":47.166,"machine":"g96","took_s":12.890454734,"what":"slept"}
+1798599638.469402 w0 bozo[946]: {"at_s":47.167,"machine":"g58","took_s":10.354772623,"what":"slept"}
+1798599638.469402 w0 bozo[946]: {"at_s":47.168,"machine":"g91","took_s":11.71922395,"what":"slept"}
+1798599638.469402 w0 bozo[946]: {"at_s":47.168,"machine":"g35","took_s":10.021511952000001,"what":"slept"}
+1798599638.469402 w0 bozo[946]: {"at_s":47.168,"machine":"g36","took_s":45.149932101,"what":"slept"}
+1798599638.776589 w0 bozo[946]: {"at_s":47.476,"machine":"g13","took_s":45.45879895,"what":"slept"}
+1798599638.777268 w0 bozo[946]: {"at_s":47.476,"machine":"g53","took_s":9.398815579,"what":"slept"}
+1798599638.777975 w0 bozo[946]: {"at_s":47.477,"machine":"g77","took_s":45.459749738,"what":"slept"}
+1798599638.919035 w0 bozo[946]: {"at_s":47.617,"machine":"g87","took_s":7.13272807,"what":"slept"}
+1798599639.665930 w0 bozo[946]: {"at_s":48.365,"machine":"g62","took_s":16.130530816,"what":"slept"}
+1798599639.666465 w0 bozo[946]: {"at_s":48.365,"machine":"g61","took_s":16.129337023,"what":"slept"}
+1798599640.429558 w0 bozo[946]: {"at_s":49.128,"machine":"g19","took_s":47.11157387,"what":"slept"}
+1798599640.672985 w0 bozo[946]: {"at_s":49.37,"machine":"g7","took_s":5.682615804,"what":"slept"}
+1798599641.165740 w0 bozo[946]: {"at_s":49.865,"machine":"g29","took_s":5.470103795,"what":"slept"}
+1798599641.435648 w0 bozo[946]: {"at_s":50.134,"machine":"g10","took_s":4.831558245,"what":"slept"}
+1798599641.435648 w0 bozo[946]: {"at_s":50.134,"machine":"g23","took_s":4.831469838,"what":"slept"}
+1798599641.973385 w0 bozo[946]: {"at_s":50.672,"machine":"g38","took_s":4.467671682,"what":"slept"}
+1798599642.248518 w0 bozo[946]: {"at_s":50.947,"machine":"g28","took_s":5.646402069,"what":"slept"}
+1798599642.248904 w0 bozo[946]: {"at_s":50.948,"machine":"g69","took_s":3.778546129,"what":"slept"}
+1798599642.249719 w0 bozo[946]: {"at_s":50.949,"machine":"g22","took_s":15.264343434,"what":"slept"}
+1798599642.540288 w0 bozo[946]: {"at_s":51.239,"machine":"g56","took_s":13.161332853,"what":"slept"}
+1798599642.672538 w0 bozo[946]: {"at_s":51.371,"machine":"g95","took_s":4.202730931,"what":"slept"}
+1798599642.800485 w0 bozo[946]: {"at_s":51.499,"machine":"g2","took_s":22.354608588,"what":"slept"}
+1798599642.941966 w0 bozo[946]: {"at_s":51.641,"machine":"g40","took_s":4.472880579,"what":"slept"}
+1798599642.942082 w0 bozo[946]: {"at_s":51.641,"machine":"g12","took_s":11.154209224,"what":"slept"}
+1798599643.096182 w0 bozo[946]: {"at_s":51.795,"machine":"g8","took_s":4.317892974,"what":"slept"}
+1798599643.286837 w0 bozo[946]: {"at_s":51.986,"machine":"g98","took_s":6.683271106,"what":"slept"}
+1798599643.529829 w0 bozo[946]: {"at_s":52.228,"machine":"g81","took_s":4.750390038,"what":"slept"}
+1798599643.529829 w0 bozo[946]: {"at_s":52.228,"machine":"g43","took_s":3.862120073,"what":"slept"}
+1798599643.529829 w0 bozo[946]: {"at_s":52.229,"machine":"g68","took_s":6.024072103,"what":"slept"}
+1798599643.624361 w0 bozo[946]: {"at_s":52.323,"machine":"g48","took_s":4.846997615,"what":"slept"}
+1798599643.752237 w0 bozo[946]: {"at_s":52.45,"machine":"g20","took_s":6.245357698,"what":"slept"}
+1798599643.752237 w0 bozo[946]: {"at_s":52.451,"machine":"g31","took_s":3.079920189,"what":"slept"}
+1798599643.813105 w0 bozo[946]: {"at_s":52.512,"machine":"g9","took_s":4.894066665,"what":"slept"}
+1798599644.148982 w0 bozo[946]: {"at_s":52.848,"machine":"g3","took_s":23.703860109,"what":"slept"}
+1798599644.236781 w0 bozo[946]: {"at_s":52.936,"machine":"g85","took_s":15.790405769,"what":"slept"}
+1798599644.290817 w0 bozo[946]: {"at_s":52.99,"machine":"g89","took_s":2.854546057,"what":"slept"}
+1798599644.331948 w0 bozo[946]: {"at_s":53.031,"machine":"g17","took_s":2.357530277,"what":"slept"}
+1798599644.650929 w0 bozo[946]: {"at_s":53.35,"machine":"g100","took_s":4.984205719,"what":"slept"}
+1798599645.042325 w0 bozo[946]: {"at_s":53.741,"machine":"g49","took_s":2.793218364,"what":"slept"}
+1798599645.074107 w0 bozo[946]: {"at_s":53.773,"machine":"g6","took_s":21.541648588,"what":"slept"}
+1798599645.074553 w0 bozo[946]: {"at_s":53.774,"machine":"g72","took_s":3.6388694040000003,"what":"slept"}
+1798599645.074839 w0 bozo[946]: {"at_s":53.774,"machine":"g32","took_s":6.605569243,"what":"slept"}
+1798599645.165398 w0 bozo[946]: {"at_s":53.864,"machine":"g70","took_s":6.695231278,"what":"slept"}
+1798599645.201042 w0 bozo[946]: {"at_s":53.9,"machine":"g73","took_s":21.666685889,"what":"slept"}
+1798599645.240667 w0 bozo[946]: {"at_s":53.939,"machine":"g74","took_s":51.920855869,"what":"slept"}
+1798599645.240782 w0 bozo[946]: {"at_s":53.94,"machine":"g4","took_s":18.491952237,"what":"slept"}
+1798599645.241372 w0 bozo[946]: {"at_s":53.94,"machine":"g83","took_s":8.040070739,"what":"slept"}
+1798599645.355935 w0 bozo[946]: {"at_s":54.055,"machine":"g63","took_s":4.926229695,"what":"slept"}
+1798599645.480814 w0 bozo[946]: {"at_s":54.18,"machine":"g1","took_s":4.314645754,"what":"slept"}
+1798599645.672974 w0 bozo[946]: {"at_s":54.372,"machine":"g27","took_s":3.423173444,"what":"slept"}
+1798599646.241195 w0 bozo[946]: {"at_s":54.94,"machine":"g76","took_s":3.989182804,"what":"slept"}
+1798599646.643416 w0 bozo[946]: {"at_s":55.342,"machine":"g50","took_s":3.700877003,"what":"slept"}
+1798599646.643416 w0 bozo[946]: {"at_s":55.342,"machine":"g51","took_s":3.970646768,"what":"slept"}
+1798599646.669534 w0 bozo[946]: {"at_s":55.368,"machine":"g80","took_s":4.128899988,"what":"slept"}
+1798599646.885568 w0 bozo[946]: {"at_s":55.585,"machine":"g79","took_s":3.788744585,"what":"slept"}
+1798599646.886366 w0 bozo[946]: {"at_s":55.585,"machine":"g15","took_s":3.943035874,"what":"slept"}
+1798599646.886366 w0 bozo[946]: {"at_s":55.585,"machine":"g24","took_s":3.260594689,"what":"slept"}
+1798599646.912430 w0 bozo[946]: {"at_s":55.611,"machine":"g84","took_s":3.382935849,"what":"slept"}
+1798599646.912430 w0 bozo[946]: {"at_s":55.611,"machine":"g52","took_s":3.62512954,"what":"slept"}
+1798599646.912430 w0 bozo[946]: {"at_s":55.611,"machine":"g67","took_s":3.382315801,"what":"slept"}
+1798599646.912430 w0 bozo[946]: {"at_s":55.611,"machine":"g99","took_s":4.111121368,"what":"slept"}
+1798599646.947112 w0 bozo[946]: {"at_s":55.646,"machine":"g86","took_s":3.416908359,"what":"slept"}
+1798599646.947112 w0 bozo[946]: {"at_s":55.646,"machine":"g5","took_s":3.194996721,"what":"slept"}
+1798599646.947112 w0 bozo[946]: {"at_s":55.646,"what":"empty"}
+1798599647.220702 w0 bozo[946]: {"at_s":55.919,"machine":"g59","took_s":0.272784871,"what":"woke"}
+1798599647.333546 w0 bozo[946]: {"at_s":56.033,"machine":"g37","took_s":0.38620582,"what":"woke"}
+1798599647.397154 w0 bozo[946]: {"at_s":56.096,"machine":"g88","took_s":0.449777535,"what":"woke"}
+1798599647.416712 w0 bozo[946]: {"at_s":56.116,"machine":"g65","took_s":0.469240819,"what":"woke"}
+1798599647.614579 w0 bozo[946]: {"at_s":56.314,"machine":"g55","took_s":0.394168151,"what":"woke"}
+1798599648.042425 w0 bozo[946]: {"at_s":56.741,"machine":"g93","took_s":0.7085305,"what":"woke"}
+1798599648.199512 w0 bozo[946]: {"at_s":56.899,"machine":"g57","took_s":0.782844504,"what":"woke"}
+1798599648.210857 w0 bozo[946]: {"at_s":56.91,"machine":"g47","took_s":0.813590289,"what":"woke"}
+1798599648.358001 w0 bozo[946]: {"at_s":57.057,"machine":"g26","took_s":0.743219321,"what":"woke"}
+1798599648.903263 w0 bozo[946]: {"at_s":57.602,"machine":"g94","took_s":0.860735812,"what":"woke"}
+1798599648.933667 w0 bozo[946]: {"at_s":57.633,"machine":"g66","took_s":0.722672386,"what":"woke"}
+1798599649.478676 w0 bozo[946]: {"at_s":58.178,"machine":"g42","took_s":1.2789903009999999,"what":"woke"}
+1798599650.230578 w0 bozo[946]: {"at_s":58.93,"machine":"g33","took_s":1.872209155,"what":"woke"}
+1798599651.490443 w0 bozo[946]: {"at_s":60.189,"machine":"g54","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798599652.238441 w0 bozo[946]: {"at_s":60.937,"machine":"g45","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798599653.500821 w0 bozo[946]: {"at_s":62.2,"machine":"g14","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798599654.247549 w0 bozo[946]: {"at_s":62.947,"machine":"g92","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798599655.514244 w0 bozo[946]: {"at_s":64.213,"machine":"g34","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798599656.256666 w0 bozo[946]: {"at_s":64.956,"machine":"g30","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798599657.523113 w0 bozo[946]: {"at_s":66.222,"machine":"g97","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798599658.271829 w0 bozo[946]: {"at_s":66.971,"machine":"g39","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798599658.289508 w0 bozo[946]: {"at_s":66.989,"machine":"g21","took_s":0.017490505,"what":"woke"}
+1798599659.533497 w0 bozo[946]: {"at_s":68.233,"machine":"g90","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798599659.541772 w0 bozo[946]: {"at_s":68.241,"machine":"g16","took_s":0.00791944,"what":"woke"}
+1798599660.299590 w0 bozo[946]: {"at_s":68.999,"machine":"g82","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798599660.308173 w0 bozo[946]: {"at_s":69.007,"machine":"g25","took_s":0.008590639,"what":"woke"}
+1798599661.554058 w0 bozo[946]: {"at_s":70.253,"machine":"g60","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798599662.318541 w0 bozo[946]: {"at_s":71.018,"machine":"g64","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798599662.339033 w0 bozo[946]: {"at_s":71.038,"machine":"g18","took_s":0.020296105,"what":"woke"}
+1798599663.567555 w0 bozo[946]: {"at_s":72.266,"machine":"g41","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798599663.574845 w0 bozo[946]: {"at_s":72.274,"machine":"g44","took_s":0.00744475,"what":"woke"}
+1798599664.354080 w0 bozo[946]: {"at_s":73.053,"machine":"g46","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798599664.362413 w0 bozo[946]: {"at_s":73.061,"machine":"g11","took_s":0.008143889,"what":"woke"}
+1798599665.115725 w0 bozo[946]: {"at_s":73.815,"machine":"g78","took_s":16.181922846,"what":"woke"}
+1798599665.585053 w0 bozo[946]: {"at_s":74.284,"machine":"g75","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798599666.371209 w0 bozo[946]: {"at_s":75.07,"machine":"g96","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798599667.125077 w0 bozo[946]: {"at_s":75.824,"machine":"g58","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798599667.140941 w0 bozo[946]: {"at_s":75.84,"machine":"g36","took_s":0.015673539,"what":"woke"}
+1798599667.150691 w0 bozo[946]: {"at_s":75.849,"machine":"g13","took_s":0.009019432,"what":"woke"}
+1798599667.157985 w0 bozo[946]: {"at_s":75.857,"machine":"g53","took_s":0.007833026,"what":"woke"}
+1798599667.594040 w0 bozo[946]: {"at_s":76.293,"machine":"g91","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798599668.381422 w0 bozo[946]: {"at_s":77.08,"machine":"g35","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798599669.168648 w0 bozo[946]: {"at_s":77.868,"machine":"g77","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798599669.185066 w0 bozo[946]: {"at_s":77.884,"machine":"g61","took_s":0.016360397,"what":"woke"}
+1798599669.194370 w0 bozo[946]: {"at_s":77.893,"machine":"g19","took_s":0.009150276,"what":"woke"}
+1798599669.203165 w0 bozo[946]: {"at_s":77.902,"machine":"g7","took_s":0.008631178,"what":"woke"}
+1798599669.213634 w0 bozo[946]: {"at_s":77.913,"machine":"g29","took_s":0.010395125,"what":"woke"}
+1798599669.221191 w0 bozo[946]: {"at_s":77.92,"machine":"g10","took_s":0.007468976,"what":"woke"}
+1798599669.229816 w0 bozo[946]: {"at_s":77.929,"machine":"g23","took_s":0.008534642,"what":"woke"}
+1798599669.238479 w0 bozo[946]: {"at_s":77.938,"machine":"g38","took_s":0.008554383,"what":"woke"}
+1798599669.248328 w0 bozo[946]: {"at_s":77.947,"machine":"g28","took_s":0.009818499,"what":"woke"}
+1798599669.256818 w0 bozo[946]: {"at_s":77.956,"machine":"g69","took_s":0.008389443,"what":"woke"}
+1798599669.266495 w0 bozo[946]: {"at_s":77.966,"machine":"g22","took_s":0.009575948,"what":"woke"}
+1798599669.285003 w0 bozo[946]: {"at_s":77.984,"machine":"g56","took_s":0.018404869,"what":"woke"}
+1798599669.300911 w0 bozo[946]: {"at_s":78.0,"machine":"g95","took_s":0.015815068,"what":"woke"}
+1798599669.309350 w0 bozo[946]: {"at_s":78.008,"machine":"g2","took_s":0.008387588,"what":"woke"}
+1798599669.316740 w0 bozo[946]: {"at_s":78.016,"machine":"g40","took_s":0.007292585,"what":"woke"}
+1798599669.323770 w0 bozo[946]: {"at_s":78.023,"machine":"g12","took_s":0.006933756,"what":"woke"}
+1798599669.331601 w0 bozo[946]: {"at_s":78.031,"machine":"g8","took_s":0.007789177,"what":"woke"}
+1798599669.603442 w0 bozo[946]: {"at_s":78.302,"machine":"g87","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798599669.620122 w0 bozo[946]: {"at_s":78.319,"machine":"g81","took_s":0.016478534,"what":"woke"}
+1798599669.629801 w0 bozo[946]: {"at_s":78.329,"machine":"g43","took_s":0.009578965,"what":"woke"}
+1798599670.392811 w0 bozo[946]: {"at_s":79.092,"machine":"g62","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798599670.401011 w0 bozo[946]: {"at_s":79.1,"machine":"g48","took_s":0.008148844,"what":"woke"}
+1798599670.409392 w0 bozo[946]: {"at_s":79.108,"machine":"g20","took_s":0.00824306,"what":"woke"}
+1798599670.418773 w0 bozo[946]: {"at_s":79.118,"machine":"g31","took_s":0.009366783,"what":"woke"}
+1798599670.427777 w0 bozo[946]: {"at_s":79.127,"machine":"g9","took_s":0.008962386,"what":"woke"}
+1798599670.436460 w0 bozo[946]: {"at_s":79.136,"machine":"g3","took_s":0.008604706,"what":"woke"}
+1798599670.957033 w0 bozo[946]: {"at_s":79.656,"machine":"g71","took_s":22.053587531,"what":"woke"}
+1798599670.965663 w0 bozo[946]: {"at_s":79.665,"machine":"g89","took_s":0.008589717,"what":"woke"}
+1798599670.976159 w0 bozo[946]: {"at_s":79.675,"machine":"g17","took_s":0.010058197,"what":"woke"}
+1798599670.993183 w0 bozo[946]: {"at_s":79.692,"machine":"g100","took_s":0.016973173,"what":"woke"}
+1798599671.011185 w0 bozo[946]: {"at_s":79.71,"machine":"g49","took_s":0.017879272,"what":"woke"}
+1798599671.025261 w0 bozo[946]: {"at_s":79.724,"machine":"g6","took_s":0.013713883,"what":"woke"}
+1798599671.033191 w0 bozo[946]: {"at_s":79.732,"machine":"g72","took_s":0.007991491,"what":"woke"}
+1798599671.041205 w0 bozo[946]: {"at_s":79.74,"machine":"g32","took_s":0.007974621,"what":"woke"}
+1798599671.050175 w0 bozo[946]: {"at_s":79.749,"machine":"g70","took_s":0.008880411,"what":"woke"}
+1798599671.067658 w0 bozo[946]: {"at_s":79.767,"machine":"g73","took_s":0.017387601,"what":"woke"}
+1798599671.084927 w0 bozo[946]: {"at_s":79.784,"machine":"g74","took_s":0.017157599,"what":"woke"}
+1798599671.092738 w0 bozo[946]: {"at_s":79.792,"machine":"g4","took_s":0.007708188,"what":"woke"}
+1798599671.102060 w0 bozo[946]: {"at_s":79.801,"machine":"g83","took_s":0.009237218,"what":"woke"}
+1798599671.120560 w0 bozo[946]: {"at_s":79.82,"machine":"g63","took_s":0.018404386,"what":"woke"}
+1798599671.130504 w0 bozo[946]: {"at_s":79.829,"machine":"g1","took_s":0.008823313,"what":"woke"}
+1798599671.146712 w0 bozo[946]: {"at_s":79.846,"machine":"g27","took_s":0.016279375,"what":"woke"}
+1798599671.163589 w0 bozo[946]: {"at_s":79.863,"machine":"g76","took_s":0.01679572,"what":"woke"}
+1798599671.180203 w0 bozo[946]: {"at_s":79.879,"machine":"g50","took_s":0.016524596,"what":"woke"}
+1798599671.197988 w0 bozo[946]: {"at_s":79.897,"machine":"g51","took_s":0.01767806,"what":"woke"}
+1798599671.211642 w0 bozo[946]: {"at_s":79.91,"machine":"g80","took_s":0.013245291,"what":"woke"}
+1798599671.225908 w0 bozo[946]: {"at_s":79.925,"machine":"g79","took_s":0.014515326,"what":"woke"}
+1798599671.235500 w0 bozo[946]: {"at_s":79.935,"machine":"g15","took_s":0.009546648,"what":"woke"}
+1798599671.246113 w0 bozo[946]: {"at_s":79.945,"machine":"g24","took_s":0.010564584,"what":"woke"}
+1798599671.262954 w0 bozo[946]: {"at_s":79.962,"machine":"g84","took_s":0.016734923,"what":"woke"}
+1798599671.272156 w0 bozo[946]: {"at_s":79.971,"machine":"g52","took_s":0.009099223,"what":"woke"}
+1798599671.280883 w0 bozo[946]: {"at_s":79.98,"machine":"g67","took_s":0.008624081,"what":"woke"}
+1798599671.298117 w0 bozo[946]: {"at_s":79.997,"machine":"g99","took_s":0.01718581,"what":"woke"}
+1798599671.307397 w0 bozo[946]: {"at_s":80.006,"machine":"g86","took_s":0.009177036,"what":"woke"}
+1798599671.316148 w0 bozo[946]: {"at_s":80.015,"machine":"g5","took_s":0.008651284,"what":"woke"}
+1798599671.333182 w0 bozo[946]: {"at_s":80.032,"machine":"g54","took_s":0.016934771,"what":"woke"}
+1798599671.340755 w0 bozo[946]: {"at_s":80.04,"machine":"g98","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798599671.354183 w0 bozo[946]: {"at_s":80.053,"machine":"g14","took_s":0.013335461,"what":"woke"}
+1798599671.358976 w0 bozo[946]: {"at_s":80.058,"machine":"g45","took_s":0.025600525,"what":"woke"}
+1798599671.381006 w0 bozo[946]: {"at_s":80.08,"machine":"g92","took_s":0.026728817,"what":"woke"}
+1798599671.389887 w0 bozo[946]: {"at_s":80.089,"machine":"g34","took_s":0.030827468,"what":"woke"}
+1798599671.399061 w0 bozo[946]: {"at_s":80.098,"machine":"g30","took_s":0.017907719,"what":"woke"}
+1798599671.414082 w0 bozo[946]: {"at_s":80.113,"machine":"g39","took_s":0.015013393,"what":"woke"}
+1798599671.421275 w0 bozo[946]: {"at_s":80.12,"machine":"g97","took_s":0.031326836,"what":"woke"}
+1798599671.430780 w0 bozo[946]: {"at_s":80.13,"machine":"g90","took_s":0.016654272,"what":"woke"}
+1798599671.448159 w0 bozo[946]: {"at_s":80.147,"machine":"g60","took_s":0.017265059,"what":"woke"}
+1798599671.463844 w0 bozo[946]: {"at_s":80.163,"machine":"g64","took_s":0.01553827,"what":"woke"}
+1798599671.473049 w0 bozo[946]: {"at_s":80.172,"machine":"g41","took_s":0.009202653,"what":"woke"}
+1798599671.489315 w0 bozo[946]: {"at_s":80.188,"machine":"g46","took_s":0.016226601,"what":"woke"}
+1798599671.506403 w0 bozo[946]: {"at_s":80.205,"machine":"g75","took_s":0.016970834,"what":"woke"}
+1798599671.526800 w0 bozo[946]: {"at_s":80.226,"machine":"g96","took_s":0.020304547,"what":"woke"}
+1798599671.545473 w0 bozo[946]: {"at_s":80.245,"machine":"g58","took_s":0.018568038,"what":"woke"}
+1798599671.562299 w0 bozo[946]: {"at_s":80.261,"machine":"g91","took_s":0.016775131,"what":"woke"}
+1798599671.578295 w0 bozo[946]: {"at_s":80.277,"machine":"g35","took_s":0.015947716,"what":"woke"}
+1798599671.588522 w0 bozo[946]: {"at_s":80.288,"machine":"g77","took_s":0.010111901,"what":"woke"}
+1798599671.604490 w0 bozo[946]: {"at_s":80.304,"machine":"g87","took_s":0.015865677,"what":"woke"}
+1798599671.622006 w0 bozo[946]: {"at_s":80.321,"machine":"g62","took_s":0.017466936,"what":"woke"}
+1798599671.639403 w0 bozo[946]: {"at_s":80.338,"machine":"g68","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798599671.639403 w0 bozo[946]: {"at_s":80.338,"machine":"g98","took_s":0.017280904,"what":"woke"}
+1798599671.657083 w0 bozo[946]: {"at_s":80.356,"machine":"g68","took_s":0.017738368,"what":"woke"}
+1798599672.447155 w0 bozo[946]: {"at_s":81.146,"machine":"g85","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798599672.463366 w0 bozo[946]: {"at_s":81.162,"machine":"g85","took_s":0.016130926,"what":"woke"}
+1798599673.437530 w0 bozo[946]: {"at_s":82.137,"machine":"g82","what":"wake_failed","why":"the machine cannot do this in the phase it is in (phase hibernated, toward running)"}
+1798599673.445374 w0 bozo[946]: {"at_s":82.144,"machine":"g82","took_s":0.007795567,"what":"woke"}
+1798599673.445374 w0 bozo[946]: {"at_s":55.659,"what":"clear"}
+1798599673.467716 w0 bozo[946]: {"machines":100,"moved":0,"woken":100,"asleep":0,"stopped":[],"lost":[],"empty_after_s":55.646049965,"clear_after_s":55.658698359}

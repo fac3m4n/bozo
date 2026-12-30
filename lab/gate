@@ -244,12 +244,23 @@ if [[ -n ${FULL:-} ]]; then
 fi
 sleep 8
 marks=$(machines '[.machines[] | select(.labels["bozo.wake"] != null)] | length') owners=$(machines '[.machines[] | select(.labels.owner == "gate")] | length')
-survived=0 disks_wrong=0 disks_unknown=0
+survived=0 disks_wrong=0 disks_unknown=0 late=0
 for id in $(machines ".machines[] | select(.on != null and .on != \"$from\") | .id"); do
-    first=$(timeout 10 vx machine exec "$id" -- cat /dev/shm/token /dev/shm/n 2> /dev/null)
+    # A server that has just taken many machines in is slow for a while. One that needs more than a first try is
+    # counted as late, and one that says nothing for a minute as lost.
+    for try in 1 2 3 4 5 6; do
+        first=$(timeout 10 vx machine exec "$id" -- cat /dev/shm/token /dev/shm/n 2> /dev/null)
+        [[ -z $first ]] || break
+        (( try > 1 )) || late=$((late + 1))
+        sleep 1
+    done
     [[ -n $first && $(head -1 <<< "$first") == $(head -1 "$notes/before.$id") ]] || { say "$id does not answer, or not with its token"; continue; }
-    sleep 0.5
-    second=$(timeout 10 vx machine exec "$id" -- cat /dev/shm/n 2> /dev/null)
+    for try in 1 2 3 4 5 6; do
+        sleep 0.5
+        second=$(timeout 10 vx machine exec "$id" -- cat /dev/shm/n 2> /dev/null)
+        (( ${second:-0} <= $(sed -n 2p <<< "$first") )) || break
+        sleep "$try"
+    done
     (( ${second:-0} > $(sed -n 2p <<< "$first") )) || { say "$id does not go on counting"; continue; }
     # A machine that cannot answer is not one that remembers wrongly. Neither counts as saved.
     memory=$(timeout 60 vx machine exec "$id" -- sh -c '[ ! -e /dev/shm/sum ] || md5sum -c /dev/shm/sum 2>&1' 2> /dev/null)
@@ -270,8 +281,8 @@ jq -nc --arg way "$way" --argjson notice "$notice" --argjson machines "$count" -
     --arg virtax "$(vx version | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" | head -1)" --argjson full "${FULL:-0}" \
     --argjson calls "$(cat "$notes/calls.json" 2> /dev/null || echo null)" \
     --argjson said "$(cat "$notes/bozo.json" 2> /dev/null || echo null)" \
-    --argjson unsaved "${unsaved:-null}" --argjson free "${free:-null}" --argjson unknown "$disks_unknown" --arg slow "${SLOW:-}" --argjson memory "${MEMORY_MIB:-256}" \
-    '{unsaved_mib: $unsaved, free_mib: $free, disks_unknown: $unknown, slow: $slow, memory_mib: $memory, way: $way, notice_s: $notice, machines: $machines, ballast_mib: $ballast, survived: $survived, on_server_at_deadline: $left, empty_after_s: $empty, steal: $steal, virtax: $virtax, cut: $cut, disk_mib: $disk}
+    --argjson unsaved "${unsaved:-null}" --argjson free "${free:-null}" --argjson unknown "$disks_unknown" --argjson late "$late" --arg slow "${SLOW:-}" --argjson memory "${MEMORY_MIB:-256}" \
+    '{unsaved_mib: $unsaved, free_mib: $free, disks_unknown: $unknown, answered_late: $late, slow: $slow, memory_mib: $memory, way: $way, notice_s: $notice, machines: $machines, ballast_mib: $ballast, survived: $survived, on_server_at_deadline: $left, empty_after_s: $empty, steal: $steal, virtax: $virtax, cut: $cut, disk_mib: $disk}
         + {asleep_at_cut: $at_cut, marks_left: $marks, owners_labels: $owners, disks_wrong: $wrong, busy: ($busy == 1), net: $net}
         + (if $calls then {calls: $calls} else {} end)
         + (if $full == 1 then {full: true, asleep: $asleep} else {} end) + (if $said then {bozo: $said} else {} end)'
