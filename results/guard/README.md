@@ -28,13 +28,22 @@
 |---|---|---|
 | None | 200 all the time | 0 |
 | The first version | 9, 23, 15, 12, 14, 18, 12 | 8 |
-| As it is now | 9, 92, 200, 200, 200, 200, 200, 200, 200, 190, 23 | 1, and a second one begun after 10 minutes |
+| The second version | 9, 92, 200, 200, 200, 200, 200, 200, 200, 190, 23 | 1, and a second one begun after 10 minutes |
+| As it is now, 30 December | 7, 13, 129, 200, 200, 200, 200, 200, 200, 200, 200 | 2 |
 
 One run of each, virtax 0.1.26, 29 December 2026 ([raw](2026-12-29-cost.jsonl)). No page was wrong. The first version gave fewer minutes, because its programs were too slow to report each second.
 
 **Why.** After a point, each page costs its machine once when it is first written again. The first version looked after 20 s how much had come back. This machine was so slowed by then that little had, so the next point looked worthwhile, and that slowed it again. Now the guard asks whether a point would last 10 minutes at the pace seen so far. One that does not is repeated after 10 minutes, then 20, then 40, up to 4 hours. Meanwhile it says `NOT SAFE`.
 
 **What is left of it.** One or two slow minutes at each try. A server whose machines never rest is not made safe by this, only told of.
+
+## A guard that left the wrong machines alone
+
+The second version left a machine alone for 10 minutes when a point of it did not last. Then the table at the top was not true any more: in the same test 2 of 5 survived ([raw](2026-12-30.jsonl), first line). Machines that are still loading look like ones that never rest. The guard had taken points while they filled their memory, saw it grow, and left them alone, and the notice came before the 10 minutes were over. We found it only when we rehearsed the video.
+
+Now each machine gets one more point after 2 minutes, and the long waits begin after that one. With it 5 and 5 of 5 survived (the other two lines). A third run gave no result, as its machines had not filled their memory in the 5 minutes that the test allowed. For a machine that never rests this costs one more slow minute.
+
+Those two rescues were over 22 and 25 s after the notice, with 26 s to use, though hardly anything was left to save. bozo had waited for a live move to be timed, and none had begun, as the machines were too large. It does not wait for that any more. Runs with this are still to come.
 
 ## Not tested
 

@@ -327,8 +327,10 @@ pub async fn rescue<C: Cluster>(
         // Those that would not make it even with the server to themselves are hibernated now, not at the last moment.
         // How fast the server sends is not known before a move has been timed: until then calm ones wait for that,
         // as long as there is time to hibernate them after all.
+        // Where no move is under way and none can begin, there is nothing to wait for.
+        let timing = !moving.is_empty() || waiting.iter().any(|one| now + long(one, 0) <= sleep_at);
         let (may, cannot): (VecDeque<_>, VecDeque<_>) = waiting.drain(..).partition(|one| {
-            if moved_mib == 0 && one.calm() {
+            if moved_mib == 0 && one.calm() && timing {
                 now < sleep_at
             } else {
                 now + long(one, 0) <= sleep_at

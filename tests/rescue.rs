@@ -353,6 +353,19 @@ async fn an_overloaded_server_is_relieved_first() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn nobody_waits_for_a_move_that_is_never_begun() {
+    // Each is too large to be moved in 30 s, and nearly all of it is saved already.
+    let fake = Fake::new(&[1020; 5], 30).with(|state| {
+        (state.mib_s, state.kept) = (42.0, Some(1000));
+    });
+    let mut settings = Settings::new(Duration::from_secs(30));
+    settings.save_mib_s = 42.0;
+    let report = rescue(&fake, "w0", &settings, |_, _| {}).await.unwrap();
+    assert!(report.lost.is_empty(), "{report:?}");
+    assert!(report.empty_after_s.is_some_and(|after| after < 8.0), "{report:?}");
+}
+
+#[tokio::test(start_paused = true)]
 async fn full_neighbours_lose_nothing() {
     let fake = Fake::new(&[256; 22], 40).with(|state| state.room_mib = 512);
     let report = run(&fake, 40).await;

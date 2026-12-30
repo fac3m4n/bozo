@@ -182,7 +182,7 @@ make
 [[ -z ${FULL:-} ]] || fill
 # A machine counts only once its memory is full, and one that does not count cannot be judged at the end.
 for id in $(machines ".machines[] | select(.labels.owner == \"gate\") | .id"); do
-    for _ in $(seq 150); do vx machine exec "$id" -- test -s /dev/shm/n > /dev/null 2>&1 && continue 2; sleep 2; done
+    for _ in $(seq 400); do vx machine exec "$id" -- test -s /dev/shm/n > /dev/null 2>&1 && continue 2; sleep 2; done
     say "$id does not count"; exit 1
 done
 # Time for a guard to do its work.
