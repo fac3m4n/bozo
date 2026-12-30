@@ -22,3 +22,18 @@ A machine that moves live pauses for a moment. One that is hibernated is silent 
 **Not tested.** Connections that carry much data, that a machine opened itself, or between machines. Clients that give up sooner than a hibernated machine wakes.
 
 Raw lines: [2026-12-30.jsonl](2026-12-30.jsonl).
+
+## Again, with a later version
+
+The same tests on three workers `r7i.large` (2 vCPUs, 16 GiB), later on 30 December, with the bozo that relieves overloaded servers and wakes machines only where there is room ([raw](2026-12-30-final.jsonl)):
+
+| Way | Machines saved | Connections kept | Pause, median | Longest pause |
+|---|---|---|---|---|
+| bozo, 3 runs | 22, 22, 22 of 22 | 22, 22, 22 | 0.18, 0.19, 0.17 s | 6.6, 0.3, 0.3 s |
+| bozo, **the server terminated by AWS** | 22 of 22 | 22 | 0.20 s | 6.7 s |
+| bozo, all only hibernated | 22 of 22 | 22 | 13.4 s | 16.2 s |
+| bozo, beside a machine that never rests | 15 of 15 | 14 of 14 | 0.15 s | 0.2 s |
+
+AWS's termination was the second one: the server answered its last ping 31.3 s after the notice, and bozo had been done for 23 s by the test's clock ([its log](terminated-by-aws-2.txt)).
+
+**AWS's own metadata service.** For 20 s the agent on `w0` asked the real one instead of ours. It was answered, and there was no notice, as was right. A real notice we have not seen: only spot instances get one, and AWS does not let us make one yet.

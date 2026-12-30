@@ -9,6 +9,7 @@
 | [Seed 3, 1 to 4](2026-12-29-seed-3-first-4.jsonl), 29 December | with those changes | 49 | 47 | **round 3: 2 of 22** |
 | [Six chosen hard rounds](2026-12-29-six-hard.jsonl), 29 December | that shortcoming repaired | 138 | 138 | none |
 | [Seed 4, 1 to 98](2026-12-30-seed-4-first-98.jsonl), night to 30 December. One has no result, as its machines did not all start | the same | 1,390 | 1,365 | **73: 4 of 15, 98: 21 of 22** |
+| [Seed 6, 1 to 79](2026-12-30-seed-6-first-79.jsonl), 30 December. Four have no result | with paced wakes, the queue of a minute, and `keep` | 1,199 | 1,195 | 2: 1 of 24, 77: 3 of 14 |
 
 ## The round that lost everything
 
@@ -64,3 +65,15 @@ Round 2 of seed 5 ([raw](2026-12-30-seed-5-first-3.jsonl)) was like round 73 of 
 This is a matter of small workers, and of their settings. bozo does not see it coming.
 
 With `keep`, such a round was run four times ([raw](2026-12-30-busy-again.jsonl)): 15 of 15 each time, and no server ran out of memory.
+
+## A control node that hangs
+
+In round 77 of seed 6 three of 14 machines were still on the server at its end. In the middle of the 30 s the calls to Virtax's control node stopped being answered, for some 10 s ([bozo's log](lost-6-77.txt)).
+
+It was our lab. An automatic update of Ubuntu had restarted the network of `ctl` at 06:10 UTC, and the second address was gone, at which the ingress node listens. That service then failed and began again every 5 to 9 s, 3,233 times, and now and then the network card of `ctl` stood still. The four rounds without a result are from that time too: in two of them the test itself lost its connection after the notice, and we do not know how they ended. The lab turns those updates off now.
+
+bozo was not good at it either: it went on asking for a hibernation that was under way or over, and called that a failure. Now it goes by what the cluster says of the machine.
+
+**On purpose.** We then stopped the control node for 9 s, 4 s after the notice, with 14 machines, 30 s, and full neighbours, three times (`2026-12-30-frozen-control.jsonl`): 14 of 14 each time, and the server was empty after 18.5, 18.7 and 19.4 s. A cluster with three control nodes would not stand still in that case. Ours has one.
+
+In round 2 of the same seed one machine had its token and counted, and did not say within 60 s whether its memory was right. We do not know why.

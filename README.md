@@ -20,7 +20,7 @@ Made for the virtax holiday hackathon, December 2026.
 | The same servers | Saved of 22 | Connections kept of 22 | Pause, median |
 |---|---|---|---|
 | bozo's agent, 3 runs | 22, 22, 22 | **22, 22, 22** | 0.2 s |
-| bozo's agent, and **AWS terminates the server** at the deadline, 1 run | 22 | **22** | 0.2 s |
+| bozo's agent, and **AWS terminates the server** at the deadline, 2 runs | 22, 22 | **22, 22** | 0.2 s |
 | `vx node drain`, 2 runs | 12, 12 | 12, 12 | 0.2 s |
 
 45 machines on one server kept all 45 connections too, with a notice of 60 s ([details](results/connections/README.md)).

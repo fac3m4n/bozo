@@ -1,0 +1,44 @@
+1798627707.993752 w0 bozo[1411]: the server is taken back in 29 s
+1798627708.001284 w0 bozo[1411]: {"at_s":0.007,"deadline_s":26.105705124,"machines":14,"mib":3584,"what":"began"}
+1798627709.163161 w0 bozo[1411]: {"at_s":1.169,"busy":2,"carry_mib":2652,"said":14,"what":"asked"}
+1798627709.163626 w0 bozo[1411]: {"at_s":1.169,"machines":["g3","g10"],"moving":0,"what":"sleeping"}
+1798627710.182111 w0 bozo[1411]: {"at_s":2.186,"machine":"g10","took_s":1.016405637,"what":"slept"}
+1798627710.182111 w0 bozo[1411]: {"at_s":2.186,"machine":"g3","took_s":1.016452451,"what":"slept"}
+1798627710.333231 w0 bozo[1411]: {"at_s":2.339,"machine":"g6","took_s":1.169358755,"what":"moved"}
+1798627710.352358 w0 bozo[1411]: {"at_s":2.358,"machine":"g1","what":"move_failed","why":"no worker has room"}
+1798627710.354781 w0 bozo[1411]: {"at_s":2.36,"machine":"g4","what":"move_failed","why":"no worker has room"}
+1798627710.364872 w0 bozo[1411]: {"at_s":2.37,"machine":"g12","what":"move_failed","why":"no worker has room"}
+1798627711.908601 w0 bozo[1411]: {"at_s":3.914,"machine":"g8","took_s":1.57340365,"what":"moved"}
+1798627712.596274 w0 bozo[1411]: {"at_s":4.602,"machine":"g4","took_s":2.2396951,"what":"slept"}
+1798627712.610038 w0 bozo[1411]: {"at_s":4.616,"machine":"g2","what":"move_failed","why":"no worker has room"}
+1798627712.620596 w0 bozo[1411]: {"at_s":4.626,"machine":"g5","what":"move_failed","why":"no worker has room"}
+1798627712.671475 w0 bozo[1411]: {"at_s":4.677,"machine":"g1","took_s":2.318559768,"what":"slept"}
+1798627712.704120 w0 bozo[1411]: {"at_s":4.709,"machine":"g12","took_s":2.337315469,"what":"slept"}
+1798627712.711121 w0 bozo[1411]: {"at_s":4.717,"machine":"g14","what":"move_failed","why":"no worker has room"}
+1798627712.727398 w0 bozo[1411]: {"at_s":4.733,"machine":"g7","what":"move_failed","why":"no worker has room"}
+1798627721.182768 w0 bozo[1411]: {"at_s":13.188,"machines":["g9","g13","g11"],"moving":0,"what":"sleeping"}
+1798627725.539302 w0 bozo[1411]: {"at_s":17.545,"machine":"g7","what":"sleep_failed","why":"no answer came from the control API: code: 'The service is currently unavailable', message: \"the connection to a control node broke before it answered\""}
+1798627725.539794 w0 bozo[1411]: {"at_s":17.545,"machine":"g2","what":"sleep_failed","why":"no answer came from the control API: code: 'The service is currently unavailable', message: \"the connection to a control node broke before it answered\""}
+1798627725.539794 w0 bozo[1411]: {"at_s":17.545,"machine":"g5","what":"sleep_failed","why":"no answer came from the control API: code: 'The service is currently unavailable', message: \"the connection to a control node broke before it answered\""}
+1798627725.539904 w0 bozo[1411]: {"at_s":17.545,"machine":"g14","what":"sleep_failed","why":"no answer came from the control API: code: 'The service is currently unavailable', message: \"the connection to a control node broke before it answered\""}
+1798627728.969000 w0 bozo[1411]: {"at_s":20.974,"machine":"g9","what":"sleep_failed","why":"no answer came from the control API: code: 'The service is currently unavailable', message: \"the connection to a control node broke before it answered\""}
+1798627728.969582 w0 bozo[1411]: {"at_s":20.975,"machine":"g11","what":"sleep_failed","why":"no answer came from the control API: code: 'The service is currently unavailable', message: \"the connection to a control node broke before it answered\""}
+1798627730.938368 w0 bozo[1411]: {"at_s":22.944,"machine":"g7","what":"sleep_failed","why":"the machine cannot do this in the phase it is in (phase running, toward hibernated)"}
+1798627730.938940 w0 bozo[1411]: {"at_s":22.944,"machine":"g14","what":"sleep_failed","why":"the machine cannot do this in the phase it is in (phase running, toward hibernated)"}
+1798627730.958550 w0 bozo[1411]: {"at_s":22.964,"machine":"g5","what":"sleep_failed","why":"the machine cannot do this in the phase it is in (phase running, toward hibernated)"}
+1798627730.958863 w0 bozo[1411]: {"at_s":22.964,"machine":"g2","what":"sleep_failed","why":"the machine cannot do this in the phase it is in (phase running, toward hibernated)"}
+1798627732.310597 w0 bozo[1411]: {"at_s":24.315,"machine":"g2","what":"sleep_failed","why":"the machine cannot do this in the phase it is in (phase running, toward hibernated)"}
+1798627732.310597 w0 bozo[1411]: {"at_s":24.315,"machine":"g14","what":"sleep_failed","why":"the machine cannot do this in the phase it is in (phase running, toward hibernated)"}
+1798627732.310597 w0 bozo[1411]: {"at_s":24.316,"machine":"g7","what":"sleep_failed","why":"the machine cannot do this in the phase it is in (phase running, toward hibernated)"}
+1798627732.310597 w0 bozo[1411]: {"at_s":24.316,"machine":"g5","what":"sleep_failed","why":"the machine cannot do this in the phase it is in (phase running, toward hibernated)"}
+1798627732.522169 w0 bozo[1411]: {"at_s":24.528,"machine":"g14","what":"sleep_failed","why":"the machine cannot do this in the phase it is in (phase running, toward hibernated)"}
+1798627732.732302 w0 bozo[1411]: {"at_s":24.738,"machine":"g2","what":"sleep_failed","why":"the machine cannot do this in the phase it is in (phase hibernated)"}
+1798627732.944304 w0 bozo[1411]: {"at_s":24.95,"machine":"g2","what":"sleep_failed","why":"the machine cannot do this in the phase it is in (phase hibernated)"}
+1798627733.152688 w0 bozo[1411]: {"at_s":25.158,"machine":"g2","what":"sleep_failed","why":"the machine cannot do this in the phase it is in (phase hibernated)"}
+1798627733.673108 w0 bozo[1411]: {"at_s":25.679,"machine":"g2","what":"sleep_failed","why":"the machine cannot do this in the phase it is in (phase hibernated)"}
+1798627733.882501 w0 bozo[1411]: {"at_s":25.888,"machine":"g2","what":"sleep_failed","why":"the machine cannot do this in the phase it is in (phase hibernated)"}
+1798627734.094537 w0 bozo[1411]: {"at_s":26.1,"machine":"g2","what":"sleep_failed","why":"the machine cannot do this in the phase it is in (phase hibernated)"}
+1798627736.306802 w0 bozo[1411]: {"at_s":28.312,"machine":"g10","what":"wake_failed","why":"no worker has room"}
+1798627736.306802 w0 bozo[1411]: {"at_s":28.312,"machine":"g4","what":"wake_failed","why":"no worker has room"}
+1798627736.307788 w0 bozo[1411]: {"at_s":28.312,"machine":"g3","what":"wake_failed","why":"no worker has room"}
+1798627736.307788 w0 bozo[1411]: {"at_s":28.312,"machine":"g1","what":"wake_failed","why":"no worker has room"}
