@@ -32,6 +32,9 @@ const LEAVE_ALONE: Duration = Duration::from_secs(60);
 /// rest one day, so it is never given up for good.
 const TO_LAST: Duration = Duration::from_secs(600);
 const AT_MOST: Duration = Duration::from_secs(4 * 3600);
+/// A machine that was still loading when its first point was taken looks just like one that never rests. So each gets
+/// one more point this soon, and only what comes back after that one counts against it.
+const SECOND_CHANCE: Duration = Duration::from_secs(120);
 /// A smaller point says more about its overhead than about the way to the pool.
 const TELLS_SPEED_MIB: u64 = 128;
 
@@ -44,6 +47,8 @@ struct Known {
     kept_mib: u64,
     /// How many points in a row did not last.
     in_vain: u32,
+    /// Whether it has had its second chance. It gets a new one once a point has lasted.
+    had_chance: bool,
 }
 
 impl Known {
@@ -63,6 +68,7 @@ impl Known {
             // The part that came back, against the part of the time that is over: at this pace, would it last?
             TO_LAST.mul_f64(mib as f64 / self.kept_mib.max(1) as f64)
         };
+        let wait = if self.had_chance { wait } else { wait.min(SECOND_CHANCE) };
         now >= at + wait.max(LEAVE_ALONE)
     }
 }
@@ -159,13 +165,21 @@ impl Guard {
     /// A point was taken of a machine that had `mib` unsaved. It was in the pool after `took`, or could not be kept.
     pub fn pointed(&mut self, now: Instant, id: &str, mib: u64, took: Option<Duration>) {
         let before = self.known.get(id).copied().unwrap_or_default();
+        let lasted = before.lasted(mib);
+        let long = before.point_at.is_some_and(|at| now >= at + TO_LAST);
         self.known.insert(
             id.to_owned(),
             Known {
                 point_at: Some(now),
                 busy_mib: None,
                 kept_mib: mib,
-                in_vain: if before.lasted(mib) { 0 } else { before.in_vain + 1 },
+                // The second chance itself is not held against it.
+                in_vain: if lasted || !before.had_chance {
+                    0
+                } else {
+                    before.in_vain + 1
+                },
+                had_chance: before.point_at.is_some() && !(lasted && long),
             },
         );
         if let Some(took) = took.filter(|_| mib >= TELLS_SPEED_MIB) {
@@ -245,11 +259,39 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn a_machine_that_never_rests_is_tried_ever_more_rarely() {
-        // At once, then after 10, 20, 40 and 80 minutes, however fast it writes. Every minute would be 240.
+        // At once, after 2 minutes, then after 10, 20, 40 and 80, and one more for the slowest. Every minute would be
+        // 240.
         for mib_s in [8.0, 16.0, 30.0, 400.0] {
             let points = points_of(2400, mib_s, 4);
-            assert!((1..=5).contains(&points), "{mib_s} MiB/s: {points}");
+            assert!((1..=7).contains(&points), "{mib_s} MiB/s: {points}");
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn machines_that_were_still_loading_get_another_point_soon() {
+        // Five machines load 1,000 MiB each in a minute, and then rest. All that fits is 2,100 MiB.
+        let (mut guard, begun) = (guard(), Instant::now());
+        let mut kept: BTreeMap<String, u64> = (0..5).map(|n| (format!("m{n}"), 0)).collect();
+        let (mut free_at, mut safe_since) = (begun, None);
+        for second in 0..600 {
+            let now = begun + Duration::from_secs(second);
+            let loaded = 1000 * second.min(60) / 60;
+            if now < free_at {
+                continue;
+            }
+            let has: BTreeMap<String, u64> = kept.iter().map(|(id, kept)| (id.clone(), loaded - kept)).collect();
+            match guard.next(now, &has) {
+                Next::Point(id) => {
+                    let took = Duration::from_secs(has[&id] / 100 + 1);
+                    guard.pointed(now, &id, has[&id], Some(took));
+                    kept.insert(id, loaded);
+                    (free_at, safe_since) = (now + took, None);
+                }
+                Next::Fits if second > 60 => _ = safe_since.get_or_insert(second),
+                Next::Fits | Next::TooMuch => safe_since = None,
+            }
+        }
+        assert!(safe_since.is_some_and(|second| second < 300), "{safe_since:?}");
     }
 
     #[tokio::test(start_paused = true)]
@@ -259,11 +301,18 @@ mod tests {
         let all = unsaved(&[("busy", 2500)]);
         assert_eq!(guard.next(begun, &all), Next::Point("busy".into()));
         guard.pointed(begun, "busy", 2500, Some(Duration::from_secs(25)));
-        for after in [21, 90, 599] {
+        for after in [21, 90, 119] {
             assert_eq!(guard.next(begun + Duration::from_secs(after), &all), Next::TooMuch);
         }
+        // Its second chance, and then none for ten minutes.
+        let second = begun + Duration::from_secs(120);
+        assert_eq!(guard.next(second, &all), Next::Point("busy".into()));
+        guard.pointed(second, "busy", 2500, Some(Duration::from_secs(25)));
+        for after in [21, 120, 599] {
+            assert_eq!(guard.next(second + Duration::from_secs(after), &all), Next::TooMuch);
+        }
         assert_eq!(
-            guard.next(begun + Duration::from_secs(600), &all),
+            guard.next(second + Duration::from_secs(600), &all),
             Next::Point("busy".into())
         );
     }
