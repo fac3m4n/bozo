@@ -1,0 +1,26 @@
+Dec 30 00:57:52 w1 kernel: tokio-rt-worker invoked oom-killer: gfp_mask=0x2dc2(GFP_KERNEL|__GFP_HIGHMEM|__GFP_ZERO|__GFP_NOWARN), order=0, oom_score_adj=-900
+Dec 30 00:57:54 w1 virtax-worker[5149]: 2026-12-30T00:57:54.312779Z  WARN h2::proto::streams::recv: recv_reset; remotely-reset pending-accept streams reached limit (20)
+Dec 30 00:57:54 w1 virtax-worker[5149]: 2026-12-30T00:57:54.337803Z  WARN h2::proto::streams::recv: recv_reset; remotely-reset pending-accept streams reached limit (20)
+Dec 30 00:57:54 w1 virtax-worker[5149]: 2026-12-30T00:57:54.345094Z  WARN h2::proto::streams::recv: recv_reset; remotely-reset pending-accept streams reached limit (20)
+Dec 30 00:57:54 w1 virtax-worker[5149]: 2026-12-30T00:57:54.351881Z  WARN h2::proto::streams::recv: recv_reset; remotely-reset pending-accept streams reached limit (20)
+Dec 30 00:57:54 w1 kernel:  oom_kill_process.cold+0x8/0xac
+Dec 30 00:57:54 w1 kernel:  __alloc_pages_may_oom+0x10a/0x1d0
+Dec 30 00:57:54 w1 kernel: [  pid  ]   uid  tgid total_vm      rss rss_anon rss_file rss_shmem pgtables_bytes swapents oom_score_adj name
+Dec 30 00:57:54 w1 kernel: oom-kill:constraint=CONSTRAINT_NONE,nodemask=(null),cpuset=/,mems_allowed=0,global_oom,task_memcg=/system.slice/virtax-worker.service,task=virtax-vmm,pid=244631,uid=0
+Dec 30 00:57:54 w1 kernel: Out of memory: Killed process 244631 (virtax-vmm) total-vm:3589424kB, anon-rss:1740kB, file-rss:2143760kB, shmem-rss:0kB, UID:0 pgtables:4628kB oom_score_adj:500
+Dec 30 00:57:54 w1 kernel: oom_reaper: reaped process 244631 (virtax-vmm), now anon-rss:0kB, file-rss:2140928kB, shmem-rss:0kB
+Dec 30 00:57:55 w1 virtax-worker[5149]: 2026-12-30T00:57:55.191827Z  WARN virtax_worker::vmm: a vmm was ended by a signal this worker did not send ended=Ok(ExitStatus(unix_wait_status(9))) socket=/run/virtax/vmm/vmm.18f5e200f8ffa5a3.sock si
+Dec 30 00:58:03 w1 virtax-worker[245211]: 2026-12-30T00:58:03.843812Z  INFO virtax_worker::work: found a machine running id=mch_d11cf1a57d9734f9775f phase=running socket=/run/virtax/vmm/vmm.18f5e1cffd910545.sock
+Dec 30 00:58:03 w1 virtax-worker[245211]: 2026-12-30T00:58:03.846179Z  INFO virtax_worker::work: found a machine running id=mch_16c643cd0a3e143a916e phase=running socket=/run/virtax/vmm/vmm.18f5e1cfffc4588c.sock
+Dec 30 00:58:03 w1 virtax-worker[245211]: 2026-12-30T00:58:03.849095Z  INFO virtax_worker::work: found a machine running id=mch_02505087a6b5b7d360c3 phase=running socket=/run/virtax/vmm/vmm.18f5e1feb0b83836.sock
+Dec 30 00:58:03 w1 virtax-worker[245211]: 2026-12-30T00:58:03.851514Z  INFO virtax_worker::work: found a machine running id=mch_a1b5ea57f13b809456fe phase=running socket=/run/virtax/vmm/vmm.18f5e1feb39d7984.sock
+Dec 30 00:58:03 w1 virtax-worker[245211]: 2026-12-30T00:58:03.853644Z  INFO virtax_worker::work: found a machine running id=mch_a837ba08abab309f212e phase=running socket=/run/virtax/vmm/vmm.18f5e1ff6aa5fe32.sock
+Dec 30 00:58:03 w1 virtax-worker[245211]: 2026-12-30T00:58:03.856261Z  INFO virtax_worker::work: found a machine running id=mch_358aa5eac5e92f25b351 phase=running socket=/run/virtax/vmm/vmm.18f5e1fff7d79b43.sock
+Dec 30 00:58:03 w1 virtax-worker[245211]: 2026-12-30T00:58:03.858388Z  INFO virtax_worker::work: found a machine running id=mch_a1e13b90824558705580 phase=running socket=/run/virtax/vmm/vmm.18f5e200940fdff9.sock
+Dec 30 00:58:03 w1 virtax-worker[245211]: 2026-12-30T00:58:03.859240Z  WARN virtax_worker::work: a vmm socket nothing listens on is removed: the vmm's connection failed: Connection refused (os error 111) socket=/run/virtax/vmm/vmm.18f5e200f
+Dec 30 00:58:03 w1 virtax-worker[245211]: 2026-12-30T00:58:03.929026Z ERROR virtax_network::network: no machine found running has this tap: it keeps the program it had tap="virtax-x961bf66" index=979
+Dec 30 00:58:04 w1 virtax-worker[245211]: 2026-12-30T00:58:04.505390Z ERROR virtax_worker::work: Invalid argument (os error 22) id=mch_7c26067ba0f8d32d51ac
+Dec 30 00:58:06 w1 virtax-worker[5079]: 2026-12-30T00:58:06.553862Z  WARN virtax_storage::engine::store: a sync of this worker's copy of a layer failed (the disk answered an error): no checkpoint speaks for the part, and the copy lets go of
+Dec 30 00:58:06 w1 virtax-worker[5079]: 2026-12-30T00:58:06.553913Z ERROR virtax_storage::engine::store: the record of a part that failed a sync could not be made safe: the layer is served here no longer layer=dsk_22d12d95679c2b983ba3.18f5e
+Dec 30 00:58:06 w1 virtax-worker[5079]: 2026-12-30T00:58:06.553925Z ERROR virtax_storage::engine::layer: a sync of this frozen layer's copy failed: the copy is never recorded safe, and the layer is read from the pool layer=dsk_22d12d95679c2
+Dec 30 00:58:09 w1 virtax-worker[5079]: 2026-12-30T00:58:09.518347Z  WARN virtax.storage.order{otel.name="virtax.storage.order" virtax.storage.order="warm"}: virtax_storage::engine::engine: a live layer the volume's record has open on this 
