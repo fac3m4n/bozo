@@ -1,0 +1,87 @@
+#!/bin/bash
+# The lab on Google Cloud: a control server that also serves the pool, and three workers. w0 is a spot VM with a notice
+# of 120 s, and Google itself takes it back when asked to. Runs on your own computer.
+#
+#   lab/gcp up              make ctl, w0, w1 and w2, install virtax on them, and put the lab's programs on ctl
+#   lab/gcp ssh CMD         run a command on ctl
+#   lab/gcp interrupt NAME  have Google preempt a spot VM: the real notice, and the real end (when lab/gate is ready)
+#   lab/gcp start NAME      start it again afterwards
+#   lab/gcp status          what there is
+#   lab/gcp down            remove all of it
+#
+# Every VM ends HOURS (4) after it was made, whatever happens to this script. SSH is open to the address you call from
+# and to nobody else. The login is the workspace's own (.local/bin/gcloud).
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+state=.local/gcp; zone=${ZONE:-europe-west4-a}; region=${zone%-*}; hours=${HOURS:-4}; worker=${WORKER:-n2-standard-2}
+mkdir -p "$state"; chmod 700 "$state"
+g() { .local/bin/gcloud compute "$@" --quiet; }
+say() { echo "gcp: $*" >&2; }
+options=(-i "$state/key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5)
+of() { g instances describe "$1" --zone="$zone" --format="value($2)"; }
+inside='networkInterfaces[0].networkIP' outside='networkInterfaces[0].accessConfigs[0].natIP'
+address() { [[ -s $state/$1.ip ]] || of "$1" "$outside" > "$state/$1.ip"; cat "$state/$1.ip"; }
+on() { local name=$1; shift; ssh "${options[@]}" "ubuntu@$(address "$name")" "$@"; }
+answers() { rm -f "$state/$1.ip"; for _ in $(seq 60); do on "$1" true 2> /dev/null && return; rm -f "$state/$1.ip"; sleep 3; done; say "$1 does not answer"; return 1; }
+
+up() {
+    local mine name more
+    [[ -f $state/key ]] || ssh-keygen -q -t ed25519 -N '' -C ubuntu -f "$state/key"
+    mine=$(curl -fsS https://checkip.amazonaws.com)
+    g networks describe bozo > /dev/null 2>&1 || g networks create bozo --subnet-mode=auto > /dev/null 2>&1
+    g firewall-rules describe bozo-inside > /dev/null 2>&1 || g firewall-rules create bozo-inside --network=bozo --allow=tcp,udp,icmp --source-ranges=10.128.0.0/9 > /dev/null 2>&1
+    if g firewall-rules describe bozo-ssh > /dev/null 2>&1; then g firewall-rules update bozo-ssh --source-ranges="$mine/32" > /dev/null 2>&1
+    else g firewall-rules create bozo-ssh --network=bozo --allow=tcp:22 --source-ranges="$mine/32" > /dev/null 2>&1; fi
+    for name in ctl w0 w1 w2; do
+        case $name in
+            ctl) more=(--machine-type=e2-standard-2 --network-interface=network=bozo,aliases=/32 --create-disk=name=pool,size=200GB,type=pd-ssd,device-name=pool,auto-delete=yes --instance-termination-action=DELETE) ;;
+            w0) more=(--machine-type="$worker" --network-interface=network=bozo --enable-nested-virtualization --provisioning-model=SPOT --preemption-notice-duration=120s --instance-termination-action=STOP) ;;
+            *) more=(--machine-type="$worker" --network-interface=network=bozo --enable-nested-virtualization --instance-termination-action=DELETE) ;;
+        esac
+        g instances create "$name" --zone="$zone" "${more[@]}" --max-run-duration="${hours}h" --can-ip-forward --no-service-account --no-scopes --labels=project=bozo \
+            --image-family=ubuntu-2604-lts-amd64 --image-project=ubuntu-os-cloud --boot-disk-size=40GB --boot-disk-type=pd-balanced \
+            --metadata="ssh-keys=ubuntu:$(cat "$state/key.pub")" > /dev/null 2> "$state/error" || { grep -v "^Created" "$state/error" >&2; return 1; }
+        say "$name made in $zone, ends itself in $hours hours"
+    done
+    for name in ctl w0 w1 w2; do
+        answers "$name"
+        on "$name" 'cloud-init status --wait > /dev/null 2>&1; sudo systemctl disable -q --now unattended-upgrades apt-daily.timer apt-daily-upgrade.timer 2> /dev/null; echo "net.ipv4.conf.all.rp_filter = 2" | sudo tee /etc/sysctl.d/61-rp-filter.conf > /dev/null; sudo sysctl -q -p /etc/sysctl.d/61-rp-filter.conf; modinfo nvme-tcp > /dev/null 2>&1 || { sudo apt-get update -qq; sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "linux-modules-extra-$(uname -r)" > /dev/null; }; uname -r; ls /dev/kvm 2> /dev/null; grep -m1 "model name" /proc/cpuinfo' | tr '\n' ' ' >&2
+        say "$name answers"
+    done
+}
+
+install() {
+    local nodes ingress name
+    nodes="ctl=$(of ctl "$inside") w0=$(of w0 "$inside") w1=$(of w1 "$inside") w2=$(of w2 "$inside")"
+    ingress=$(of ctl 'networkInterfaces[0].aliasIpRanges[0].ipCidrRange'); ingress=${ingress%/32}
+    on ctl "mkdir -p lab bin; cat > lab/key; chmod 600 lab/key" < "$state/key"
+    COPYFILE_DISABLE=1 tar --no-xattrs -czf - -C lab cluster gate cloud agents metadata dying pin unsaved watch calls rounds show hurt -C ../deploy bozo-agent.service -C ../.local/dist bozo dirty | on ctl "tar -xzf - -C bin; mv bin/cloud bin/lab; chmod +x bin/*"
+    printf 'NODES="%s"\nINGRESS=%s\nPOOL=/dev/disk/by-id/google-pool\nKEEP=4GiB\nMASK=32\nVIRTAX=%s\n' "$nodes" "$ingress" "${VIRTAX:-}" | on ctl "cat > lab/nodes"
+    on ctl "bin/cluster up"
+    for name in w0 w1 w2; do
+        on "$name" 'sudo install -m 755 /dev/stdin /usr/local/bin/pin' < lab/pin
+        printf '[Service]\nExecStart=/usr/bin/python3 /usr/local/bin/pin\nRestart=always\n[Install]\nWantedBy=multi-user.target\n' \
+            | on "$name" 'sudo tee /etc/systemd/system/pin.service > /dev/null; sudo systemctl daemon-reload; sudo systemctl enable -q --now pin; systemctl is-active pin' >&2
+    done
+}
+
+case "${1:-}" in
+    up) up; install ;;
+    install) install ;;
+    ssh) shift; on ctl "$@" ;;
+    on) shift; on "$@" ;;
+    copy) scp "${options[@]}" -q "$2" "ubuntu@$(address ctl):$3" ;;
+    interrupt)
+        until on ctl 'test -e /tmp/bozo-ready'; do sleep 1; done; on ctl 'rm /tmp/bozo-ready'
+        say "Google is asked to take $2 back"
+        g instances simulate-maintenance-event "$2" --zone="$zone" 2>&1 | tail -1 ;;
+    start) g instances start "$2" --zone="$zone" > /dev/null 2>&1; answers "$2"; say "$2 is back" ;;
+    status) g instances list --format='table[no-heading](name,machineType.basename(),scheduling.provisioningModel,status,creationTimestamp)' ;;
+    down)
+        for name in $(g instances list --format='value(name)' 2> /dev/null); do g instances delete "$name" --zone="$zone" > /dev/null 2>&1 & done; wait
+        for name in $(g disks list --format='value(name)' 2> /dev/null); do g disks delete "$name" --zone="$zone" > /dev/null 2>&1; done
+        g firewall-rules delete bozo-ssh bozo-inside > /dev/null 2>&1 || true
+        rm -f "$state"/*.ip
+        say "left: VMs [$(g instances list --format='value(name)' 2> /dev/null)] disks [$(g disks list --format='value(name)' 2> /dev/null)]" ;;
+    *) sed -n '5,10p' "$0" >&2; exit 2 ;;
+esac

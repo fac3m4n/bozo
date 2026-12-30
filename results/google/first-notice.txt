@@ -1,0 +1,38 @@
+asked Google at 2026-12-30T20:11:47Z: gcloud compute instances simulate-maintenance-event probe
+2026-12-30T20:11:35.898Z listening
+2026-12-30T20:11:35.901Z google says FALSE, system running
+2026-12-30T20:11:40.927Z google says FALSE, system running
+2026-12-30T20:11:45.954Z google says FALSE, system running
+2026-12-30T20:11:50.981Z google says FALSE, system running
+2026-12-30T20:11:55.941Z NOTICE, 120.0 s are left
+2026-12-30T20:11:56.776Z google says TRUE, system running
+2026-12-30T20:12:01.352Z google says TRUE, system running
+2026-12-30T20:12:06.619Z google says TRUE, system running
+2026-12-30T20:12:11.887Z google says TRUE, system running
+2026-12-30T20:12:16.115Z google says TRUE, system running
+2026-12-30T20:12:21.143Z google says TRUE, system running
+2026-12-30T20:12:26.171Z google says TRUE, system running
+2026-12-30T20:12:31.199Z google says TRUE, system running
+2026-12-30T20:12:36.226Z google says TRUE, system running
+2026-12-30T20:12:41.254Z google says TRUE, system running
+2026-12-30T20:12:46.282Z google says TRUE, system running
+2026-12-30T20:12:51.309Z google says TRUE, system running
+2026-12-30T20:12:56.337Z google says TRUE, system running
+2026-12-30T20:13:01.364Z google says TRUE, system running
+2026-12-30T20:13:06.391Z google says TRUE, system running
+2026-12-30T20:13:11.418Z google says TRUE, system running
+2026-12-30T20:13:16.446Z google says TRUE, system running
+2026-12-30T20:13:21.474Z google says TRUE, system running
+2026-12-30T20:13:26.503Z google says TRUE, system running
+2026-12-30T20:13:31.530Z google says TRUE, system running
+2026-12-30T20:13:36.558Z google says TRUE, system running
+2026-12-30T20:13:41.584Z google says TRUE, system running
+2026-12-30T20:13:46.611Z google says TRUE, system running
+2026-12-30T20:13:51.639Z google says TRUE, system running
+2026-12-30T20:13:56.666Z google says TRUE, system running
+2026-12-30T20:14:01.693Z google says TRUE, system running
+2026-12-30T20:14:06.720Z google says TRUE, system running
+2026-12-30T20:14:11.747Z google says TRUE, system running
+2026-12-30T20:14:16.776Z google says TRUE, system running
+2026-12-30T20:14:21.803Z google says TRUE, system running
+2026-12-30T20:14:35Z the connection to the server was dead

@@ -19,7 +19,7 @@ bin=$lab/bin
 subsystem=nqn.2026-12.lab:pool
 # lab/aws writes its own servers' addresses to this file.
 # VIRTAX=0.1.27 there installs that release. boxd's kernels cannot run it yet (30 December 2026).
-NODES="ctl=10.77.0.10 w0=10.77.0.20 w1=10.77.0.21 w2=10.77.0.22" INGRESS=10.77.0.11 POOL=/dev/disk/by-id/virtio-pool KEEP=4GiB
+NODES="ctl=10.77.0.10 w0=10.77.0.20 w1=10.77.0.21 w2=10.77.0.22" INGRESS=10.77.0.11 POOL=/dev/disk/by-id/virtio-pool KEEP=4GiB MASK=24
 [[ ! -f $lab/nodes ]] || . "$lab/nodes"
 if [[ ${VIRTAX:-} == 0.1.27 ]]; then
     version=0.1.27
@@ -63,9 +63,9 @@ set -euo pipefail
 # An update that restarts the network takes the second address away, and the ingress node then never comes up again.
 systemctl disable -q --now unattended-upgrades apt-daily.timer apt-daily-upgrade.timer 2> /dev/null || true
 modinfo nvmet-tcp > /dev/null 2>&1 || { apt-get update -qq; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq linux-modules-extra-\$(uname -r) > /dev/null; }
-ip addr replace $INGRESS/24 dev $card
+ip addr replace $INGRESS/$MASK dev $card
 cat > /etc/netplan/90-ingress.yaml <<NET
-network: {version: 2, ethernets: {$card: {addresses: [$INGRESS/24]}}}
+network: {version: 2, ethernets: {$card: {addresses: [$INGRESS/$MASK]}}}
 NET
 chmod 600 /etc/netplan/90-ingress.yaml
 cat > /usr/local/sbin/lab-pool <<'POOL'

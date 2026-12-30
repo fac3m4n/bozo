@@ -24,8 +24,9 @@
 # SLOW=400mbit is the same from before the machines are made, and until the end of the run. WAIT (0) is how many seconds
 # pass between the last write of the machines and the notice, and MEMORY_MIB (256) is what each is given.
 #
-#      spot       the same, with a notice that is not ours: EC2 gives it to w0, a spot instance, and ends it (lab/aws
-#                 interrupt). NOTICE is then what EC2 gives, 120 s. Takes KILL=none, and lab/agents up with CLOUD=real
+#      spot       the same, with a notice that is not ours: the cloud gives it to w0, a spot server, and ends it
+#                 (lab/gcp interrupt, lab/aws interrupt). NOTICE is then what the cloud gives, 120 s. Takes KILL=none,
+#                 and lab/agents up with CLOUD=google or CLOUD=real
 #
 # CALLS=1 holds a TCP connection open to every machine from before the notice to after the end, through the cluster's
 # public address (lab/calls). CALLER is the server it is held from, by its address; without it, the one this runs on.
@@ -150,7 +151,7 @@ leave() {
             sleep 1; "$here/agents" notice "$from" "$notice" ;;
         spot)
             "$here/agents" follow "$from" > "$notes/bozo.log" 2>&1 &
-            sleep 1; touch /tmp/bozo-ready; say "ready for EC2's own notice"
+            sleep 1; touch /tmp/bozo-ready; say "ready for the cloud's own notice"
             for _ in $(seq 3000); do grep -q "is taken back" "$notes/bozo.log" && break; sleep 0.2; done
             grep -q "is taken back" "$notes/bozo.log" || { say "no notice came"; exit 1; }
             # The log says when the agent heard it.

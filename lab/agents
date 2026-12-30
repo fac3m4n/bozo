@@ -2,7 +2,8 @@
 # Puts bozo's agent on every worker of the lab, with a metadata service of the lab's own beside it that speaks as EC2's.
 #   lab/agents up             install or renew it (READY_FOR=30s: the notice it is always ready for, 0s for none;
 #                             SAVE_RATE=400: how fast the lab saves, and not left to it to find out)
-#                             CLOUD=real: listen to EC2 itself, and not to the lab's own metadata service
+#                             CLOUD=real or CLOUD=google: listen to EC2 or Google itself, and not to the lab's own
+#                             metadata service
 #   lab/agents notice NAME S  tell a worker, as EC2 would, that it is taken back in S seconds
 #   lab/agents log NAME       what its agent said since it last started
 set -euo pipefail
@@ -22,7 +23,7 @@ mkdir -p /etc/systemd/system/bozo-agent.service.d
 cat > /etc/systemd/system/bozo-agent.service.d/lab.conf <<UNIT
 [Service]
 ExecStart=
-ExecStart=/usr/local/bin/bozo agent --cloud aws $([[ ${CLOUD:-} == real ]] || echo '--metadata http://127.0.0.1:8169') ${SAVE_RATE+--save-rate $SAVE_RATE} --ready-for ${READY_FOR:-120s}
+ExecStart=/usr/local/bin/bozo agent --cloud $(case ${CLOUD:-} in real) echo aws ;; google) echo 'google --leaves 120s' ;; *) echo 'aws --metadata http://127.0.0.1:8169' ;; esac) ${SAVE_RATE+--save-rate $SAVE_RATE} --ready-for ${READY_FOR:-120s}
 UNIT
 cat > /etc/systemd/system/bozo-metadata.service <<UNIT
 [Service]

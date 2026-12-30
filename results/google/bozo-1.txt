@@ -1,0 +1,31 @@
+1798662312.813261 w0 bozo[5864]: the server is taken back in 120 s
+1798662312.821307 w0 bozo[5864]: {"at_s":0.008,"deadline_s":109.99999937,"machines":22,"mib":5632,"what":"began"}
+1798662313.941508 w0 bozo[5864]: {"at_s":1.128,"busy":0,"carry_mib":3482,"said":22,"what":"asked"}
+1798662315.130428 w0 bozo[5864]: {"at_s":2.317,"machine":"g20","took_s":1.188182451,"what":"moved"}
+1798662315.174489 w0 bozo[5864]: {"at_s":2.361,"machine":"g15","took_s":1.232257339,"what":"moved"}
+1798662315.229674 w0 bozo[5864]: {"at_s":2.415,"machine":"g9","took_s":1.285731656,"what":"moved"}
+1798662316.576279 w0 bozo[5864]: {"at_s":3.763,"machine":"g16","took_s":1.346749394,"what":"moved"}
+1798662316.595201 w0 bozo[5864]: {"at_s":3.781,"machine":"g5","took_s":1.463929351,"what":"moved"}
+1798662317.277732 w0 bozo[5864]: {"at_s":4.464,"machine":"g10","what":"move_failed","why":"its rounds cannot close: it writes 5 MB/s at share 0.10 against 4 MB/s carried"}
+1798662317.677299 w0 bozo[5864]: {"at_s":4.863,"machine":"g7","took_s":1.099859372,"what":"moved"}
+1798662317.677299 w0 bozo[5864]: {"at_s":4.864,"machine":"g18","took_s":2.447077311,"what":"moved"}
+1798662317.756566 w0 bozo[5864]: {"at_s":4.943,"machine":"g19","took_s":1.161121807,"what":"moved"}
+1798662318.378689 w0 bozo[5864]: {"at_s":5.565,"machine":"g10","took_s":1.100557713,"what":"slept"}
+1798662318.861536 w0 bozo[5864]: {"at_s":6.048,"machine":"g8","took_s":0.482140942,"what":"moved"}
+1798662319.703434 w0 bozo[5864]: {"at_s":6.89,"machine":"g1","took_s":0.841823534,"what":"moved"}
+1798662319.725564 w0 bozo[5864]: {"at_s":6.912,"machine":"g3","took_s":0.863992524,"what":"moved"}
+1798662320.609731 w0 bozo[5864]: {"at_s":7.796,"machine":"g17","took_s":0.883687343,"what":"moved"}
+1798662321.046214 w0 bozo[5864]: {"at_s":8.233,"machine":"g12","took_s":1.342105779,"what":"moved"}
+1798662321.046516 w0 bozo[5864]: {"at_s":8.233,"machine":"g14","took_s":1.320140521,"what":"moved"}
+1798662321.713505 w0 bozo[5864]: {"at_s":8.9,"machine":"g4","took_s":1.103300037,"what":"moved"}
+1798662321.928704 w0 bozo[5864]: {"at_s":9.115,"machine":"g2","took_s":0.881364978,"what":"moved"}
+1798662322.148028 w0 bozo[5864]: {"at_s":9.334,"machine":"g21","took_s":1.100833428,"what":"moved"}
+1798662322.890432 w0 bozo[5864]: {"at_s":10.075,"machine":"g13","took_s":1.17412838,"what":"moved"}
+1798662323.039924 w0 bozo[5864]: {"at_s":10.226,"machine":"g11","took_s":0.891723033,"what":"moved"}
+1798662323.148278 w0 bozo[5864]: {"at_s":10.335,"machine":"g22","took_s":1.219343917,"what":"moved"}
+1798662323.244790 w0 bozo[5864]: {"at_s":10.431,"machine":"g6","took_s":1.096472386,"what":"moved"}
+1798662323.244790 w0 bozo[5864]: {"at_s":10.431,"what":"empty"}
+1798662324.042997 w0 bozo[5864]: {"at_s":11.23,"machine":"g10","took_s":0.797418551,"what":"woke"}
+1798662324.042997 w0 bozo[5864]: {"at_s":10.447,"what":"clear"}
+1798662324.066074 w0 bozo[5864]: {"machines":22,"moved":21,"woken":1,"asleep":0,"stopped":[],"lost":[],"empty_after_s":10.431499263,"clear_after_s":10.446897146}
+Connection to 10.164.0.5 closed by remote host.
