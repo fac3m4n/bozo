@@ -62,3 +62,5 @@ Round 2 of seed 5 ([raw](2026-12-30-seed-5-first-3.jsonl)) was like round 73 of 
 **Why.** A machine that was hibernated keeps its saved memory beside every page it writes anew, so a busy one grows to twice its size. Virtax moves cold memory to the disk when machines hold more than `keep`, by default all but 2 GiB of the worker's memory. On our workers of 8 GiB, Virtax and the kernel need more than those 2 GiB themselves. So Linux ran out first. The lab now sets `keep = "4GiB"`.
 
 This is a matter of small workers, and of their settings. bozo does not see it coming.
+
+With `keep`, such a round was run four times ([raw](2026-12-30-busy-again.jsonl)): 15 of 15 each time, and no server ran out of memory.

@@ -34,7 +34,7 @@ for round in $(seq "$first" $((first + rounds - 1))); do
     if ! jq -e .survived <<< "$line" > /dev/null 2>&1; then
         line=$(jq -nc --arg why "$(grep '^gate:' "$out/log" | tail -1)$( (( $(date +%s) - begun < 1500 )) || echo ', and then nothing for too long')" '{no_result: $why}')
         cp "$out/log" "$out/$seed-$round.log"
-    elif jq -e '.survived < .machines' <<< "$line" > /dev/null; then
+    elif jq -e '.survived < .machines or .answered_late > 0' <<< "$line" > /dev/null; then
         cp "$out/log" "$out/$seed-$round.log"
         notes=$(sed -n 's/.*second by second: \(.*\)\/left$/\1/p' "$out/log"); [[ -z $notes ]] || cp -r "$notes" "$out/$seed-$round.notes"
     fi

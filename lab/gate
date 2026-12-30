@@ -202,7 +202,7 @@ for id in $(machines ".machines[] | select(.on == \"$from\") | .id"); do
     for _ in 1 2 3 4 5 6 7 8; do timeout 5 vx machine exec "$id" -- test -s /dev/shm/late > /dev/null 2>&1 && break; sleep 1; done &
 done
 wait
-NODES="w0=10.77.0.20"; [[ ! -f ${LAB_DIR:-$HOME/lab}/nodes ]] || . "${LAB_DIR:-$HOME/lab}/nodes"
+NODES="w0=10.77.0.20 w1=10.77.0.21 w2=10.77.0.22"; [[ ! -f ${LAB_DIR:-$HOME/lab}/nodes ]] || . "${LAB_DIR:-$HOME/lab}/nodes"
 at=$(tr ' ' '\n' <<< "$NODES" | sed -n "s/^$from=//p")
 unsaved=$(ssh "$at" "sudo python3 -" < "$here/unsaved" 2> /dev/null | jq -s 'map(.held_mib) | add | round' || echo null)
 free=$(timeout 10 ssh "$at" "awk '/MemAvailable/ {print int(\$2 / 1024)}' /proc/meminfo" 2> /dev/null || echo null)
@@ -263,9 +263,17 @@ for id in $(machines ".machines[] | select(.on != null and .on != \"$from\") | .
     done
     (( ${second:-0} > $(sed -n 2p <<< "$first") )) || { say "$id does not go on counting"; continue; }
     # A machine that cannot answer is not one that remembers wrongly. Neither counts as saved.
-    memory=$(timeout 60 vx machine exec "$id" -- sh -c 'if [ -e /dev/shm/sum ]; then md5sum -c /dev/shm/sum 2>&1; else echo OK; fi' 2> /dev/null)
+    for try in 1 2 3; do
+        memory=$(timeout 60 vx machine exec "$id" -- sh -c 'if [ -e /dev/shm/sum ]; then md5sum -c /dev/shm/sum 2>&1; else echo OK; fi' 2> /dev/null)
+        [[ -z $memory ]] || break
+        # What is known of it now is not known later: the next round removes it.
+        (( try > 1 )) || late=$((late + 1))
+        say "$id did not say within 60 s whether its memory is right (try $try)"
+        { vx machine get "$id"; timeout 10 vx machine exec "$id" -- sh -c 'uptime; head -5 /proc/meminfo; ps' ; } > "$notes/slow.$id.$try" 2>&1
+        for node in $NODES; do ssh -o ConnectTimeout=3 "${node#*=}" 'hostname; uptime; free -m | sed -n 2p; cat /proc/pressure/memory /proc/pressure/io' >> "$notes/slow.$id.$try" 2>&1; done
+    done
     if [[ $memory == *FAILED* ]]; then say "the memory of $id is wrong"; continue; fi
-    [[ $memory == *OK* ]] || { say "$id did not say within 60 s whether its memory is right"; continue; }
+    [[ $memory == *OK* ]] || { say "$id never said whether its memory is right"; continue; }
     if ! timeout 10 vx machine exec "$id" -- test -s /dev/shm/late > /dev/null 2>&1; then
         # Its last write was never over, so nobody knows what the disk should hold.
         disks_unknown=$((disks_unknown + 1)); survived=$((survived + 1)); continue
