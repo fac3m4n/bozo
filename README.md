@@ -17,6 +17,15 @@ Made for the virtax holiday hackathon, December 2026.
 
 `m7i-flex.large`, nested virtualization, virtax 0.1.25, 64 MiB of random memory in each machine. The first version of bozo saved 22 as well, but had to put 21 of them to sleep.
 
+**With a real spot notice.** On Google Cloud nothing was ours: a spot server with 22 machines, Google's own notice, and Google taking the server away.
+
+| Google Cloud, virtax 0.1.26 | Saved of 22 | Connections kept of 22 | bozo was done after |
+|---|---|---|---|
+| Notice of 120 s, 3 runs | **22, 22, 22** | **22, 22, 22** | 10, 9, 11 s |
+| Google's default of 30 s at most, 1 run | **22** | **22** | 12 s |
+
+The default needs [one setting](deploy/logind-spot.conf) on the server, or Ubuntu shuts down before bozo has begun ([how we found out](results/google/README.md)).
+
 **Connections stay open.** With a client connected to each of the 22 machines, on virtax 0.1.26:
 
 | The same servers | Saved of 22 | Connections kept of 22 | Pause, median |
@@ -41,7 +50,7 @@ This is no fault of drain. It is made for upkeep, where nobody is in a hurry: it
 
 | The nested lab, virtax 0.1.26 | Unsaved at the notice | Saved of 5 |
 |---|---|---|
-| bozo's agent with its guard, 2 runs | 679, 469 MiB | **5, 5** |
+| bozo's agent with its guard, 3 runs | 172, 171, 168 MiB | **5, 5, 5** |
 | without the guard, told the real speed, 2 runs | 5.2 GB | 1, 1 |
 | without the guard, not told, 2 runs | 5.2 GB | 0, 0 |
 | `vx node drain`, 1 run | 5.2 GB | 0 |
@@ -74,7 +83,7 @@ These are uses it is made for. What we tested are machines of our own making: id
 
 Virtax itself is free for individuals, research and small companies. Larger ones pay [from $25 a month for each vCPU of a worker](https://virtax.dev/pricing/), and one worker more costs that too: the same example is then $611 against $412, 33% less. The larger the servers' memory, the more is saved.
 
-**Which clouds:** AWS and Google Cloud notices are built in, Google's tested without a server only. For any other, a script of a few lines writes the seconds that are left into a file (`--cloud file`). Where servers are never taken back, bozo saves nothing.
+**Which clouds:** AWS and Google Cloud notices are built in. Google's was tested with real ones. For any other, a script of a few lines writes the seconds that are left into a file (`--cloud file`). Where servers are never taken back, bozo saves nothing.
 
 Prices from `scripts/spot-prices`, 30 December 2026 ([all](results/spot-prices-2026-12-30.txt)), with 730 hours a month. They change all the time, and differ by region. If a cloud takes back several servers at once, there may be no room for all: then machines sleep in the pool until there is.
 
@@ -133,6 +142,7 @@ To have it wait for the cloud's notice, run the agent on every worker. [deploy/b
 
 ```sh
 bozo agent --cloud aws      # or google, or file: any program can write the notice
+# On Google, make the VM with --preemption-notice-duration=120s and say --leaves 120s
 ```
 
 Label a machine `bozo=sleep` and it is never moved live, only hibernated.
@@ -163,7 +173,7 @@ CALLS=1 lab/gate bozo 30     # with a connection held open to every machine
 - **Beat physics.** What cannot be saved within the notice is lost, and bozo says which machines those are.
 - **Keep a server safe whose machines never rest.** It says `NOT SAFE`, and tries again ever more rarely, as each try slows such a machine for a minute or two ([details](results/guard/README.md)).
 - **Know for certain which machine is busy** when it decides about a live move. It goes by processor time, which says little about writing to memory.
-- **Run on a real spot notice, so far.** The notice in our tests has EC2's form, but we send it ourselves. Our AWS plan does not allow spot servers.
+- **Prove itself on AWS spot, so far.** On Google the notice and the end were real. On AWS the notice has EC2's form and is ours, as AWS does not let us make spot servers yet.
 - **Fix EC2.** With nested virtualization on Intel, Virtax machines there can stop by themselves, with or without bozo ([issue 3000](https://github.com/boxd-sh/virtax/issues/3000)). [lab/pin](lab/pin) stopped that in our tests ([numbers](results/ec2-stops/README.md)).
 
 ## What is new

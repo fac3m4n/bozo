@@ -27,6 +27,7 @@
 | 5 | README, 3-minute video, **first hand-in by 31 December** | Handed in |
 | 6 | Scale and proof: about 100 machines on a server, hundreds of cuts, connections, other processors | Every run published, failures too |
 | 7 | Real servers on AWS: **first session done** ([results](../results/aws/README.md)). One server was really terminated by AWS, with all 22 machines and connections kept ([results](../results/connections/README.md)). Still to do: that on video. A real spot notice needs another plan than our free one | On video. Final hand-in by 2 January, 23:59 CET |
+| 8 | A real spot notice | **Done on Google Cloud**: Google gave it, and took the server, five times ([results](../results/google/README.md)). AWS does not let us make spot servers |
 
 ## Main risks
 

@@ -23,7 +23,7 @@ mkdir -p /etc/systemd/system/bozo-agent.service.d
 cat > /etc/systemd/system/bozo-agent.service.d/lab.conf <<UNIT
 [Service]
 ExecStart=
-ExecStart=/usr/local/bin/bozo agent --cloud $(case ${CLOUD:-} in real) echo aws ;; google) echo 'google --leaves 120s' ;; *) echo 'aws --metadata http://127.0.0.1:8169' ;; esac) ${SAVE_RATE+--save-rate $SAVE_RATE} --ready-for ${READY_FOR:-120s}
+ExecStart=/usr/local/bin/bozo agent --cloud $(case ${CLOUD:-} in real) echo aws ;; google) echo "google --leaves ${LEAVES:-120s}" ;; *) echo 'aws --metadata http://127.0.0.1:8169' ;; esac) ${SAVE_RATE+--save-rate $SAVE_RATE} --ready-for ${READY_FOR:-120s}
 UNIT
 cat > /etc/systemd/system/bozo-metadata.service <<UNIT
 [Service]

@@ -26,6 +26,12 @@ Our entry for the [virtax holiday hackathon](https://virtax.dev/hackathon/). boz
 - It hibernates after 4 hours without network traffic, CPU work or not.
 - Ask before anything that costs money or cannot be undone: new machines, resizes, reboots, removals, cloud resources.
 
+## Google Cloud
+
+- Project `bozo-fac3m4n` only, with the workspace's own login: `.local/bin/gcloud`. The user's other projects are not ours to look at.
+- `lab/gcp up`, `interrupt`, `down`. Everything ends itself after 4 hours. Budget alert at $10.
+- A spot VM without `--preemption-notice-duration=120s` is shut down in the moment of its notice: see `results/google/`.
+
 ## Skills
 
 When two skills answer the same question, the one higher in this list wins:

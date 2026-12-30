@@ -43,7 +43,7 @@ The second version left a machine alone for 10 minutes when a point of it did no
 
 Now each machine gets one more point after 2 minutes, and the long waits begin after that one. With it 5 and 5 of 5 survived (the other two lines). A third run gave no result, as its machines had not filled their memory in the 5 minutes that the test allowed. For a machine that never rests this costs one more slow minute.
 
-Those two rescues were over 22 and 25 s after the notice, with 26 s to use, though hardly anything was left to save. bozo had waited for a live move to be timed, and none had begun, as the machines were too large. It does not wait for that any more. Runs with this are still to come.
+Those two rescues were over 22 and 25 s after the notice, with 26 s to use, though hardly anything was left to save. bozo had waited for a live move to be timed, and none had begun, as the machines were too large. It does not wait for that any more: in three more runs 5, 5 and 5 of 5 survived, and the server was empty after 9.6, 8.6 and 9.1 s (the last three lines).
 
 ## Not tested
 

@@ -1,0 +1,32 @@
+1798664185.615499 w0 bozo[3027]: the server is taken back in 30 s
+1798664185.622618 w0 bozo[3027]: {"at_s":0.007,"deadline_s":26.999999464,"machines":22,"mib":5632,"what":"began"}
+1798664186.752227 w0 bozo[3027]: {"at_s":1.136,"busy":0,"carry_mib":3477,"said":22,"what":"asked"}
+1798664187.434400 w0 bozo[3027]: {"at_s":1.818,"machine":"g6","took_s":0.681109389,"what":"moved"}
+1798664188.731625 w0 bozo[3027]: {"at_s":3.115,"machine":"g20","took_s":1.29639337,"what":"moved"}
+1798664188.743015 w0 bozo[3027]: {"at_s":3.127,"machine":"g15","took_s":1.308008874,"what":"moved"}
+1798664188.762001 w0 bozo[3027]: {"at_s":3.146,"machine":"g1","took_s":1.327442004,"what":"moved"}
+1798664190.247251 w0 bozo[3027]: {"at_s":4.632,"machine":"g11","took_s":1.5040603639999999,"what":"moved"}
+1798664190.459703 w0 bozo[3027]: {"at_s":4.844,"machine":"g17","took_s":1.728251435,"what":"moved"}
+1798664190.460931 w0 bozo[3027]: {"at_s":4.845,"machine":"g21","took_s":1.698187551,"what":"moved"}
+1798664190.485732 w0 bozo[3027]: {"at_s":4.87,"machine":"g2","took_s":1.742358323,"what":"moved"}
+1798664191.856654 w0 bozo[3027]: {"at_s":6.241,"machine":"g19","took_s":1.609038849,"what":"moved"}
+1798664192.535445 w0 bozo[3027]: {"at_s":6.919,"machine":"g9","took_s":2.073796765,"what":"moved"}
+1798664192.535445 w0 bozo[3027]: {"at_s":6.92,"machine":"g5","what":"move_failed","why":"its rounds cannot close: it writes 5 MB/s at share 0.10 against 3 MB/s carried"}
+1798664192.945162 w0 bozo[3027]: {"at_s":7.329,"machine":"g14","took_s":2.459182282,"what":"moved"}
+1798664193.200378 w0 bozo[3027]: {"at_s":7.585,"machine":"g18","took_s":1.3431819219999999,"what":"moved"}
+1798664193.205973 w0 bozo[3027]: {"at_s":7.59,"machine":"g7","what":"move_failed","why":"its rounds cannot close: it writes 4 MB/s at share 0.10 against 3 MB/s carried"}
+1798664193.653001 w0 bozo[3027]: {"at_s":8.037,"machine":"g4","took_s":1.11755266,"what":"moved"}
+1798664193.898436 w0 bozo[3027]: {"at_s":8.283,"machine":"g5","took_s":1.362896799,"what":"slept"}
+1798664194.526250 w0 bozo[3027]: {"at_s":8.91,"machine":"g7","took_s":1.319431863,"what":"slept"}
+1798664194.979661 w0 bozo[3027]: {"at_s":9.364,"machine":"g8","took_s":0.453279643,"what":"moved"}
+1798664195.768571 w0 bozo[3027]: {"at_s":10.153,"machine":"g16","took_s":0.788196154,"what":"moved"}
+1798664195.776721 w0 bozo[3027]: {"at_s":10.161,"machine":"g22","took_s":0.796427373,"what":"moved"}
+1798664196.664964 w0 bozo[3027]: {"at_s":11.049,"machine":"g10","took_s":0.887855456,"what":"moved"}
+1798664196.787086 w0 bozo[3027]: {"at_s":11.171,"machine":"g3","took_s":1.018522285,"what":"moved"}
+1798664196.894950 w0 bozo[3027]: {"at_s":11.279,"machine":"g12","took_s":1.117313045,"what":"moved"}
+1798664197.311260 w0 bozo[3027]: {"at_s":11.695,"machine":"g13","took_s":0.645516007,"what":"moved"}
+1798664197.311260 w0 bozo[3027]: {"at_s":11.695,"what":"empty"}
+1798664198.590136 w0 bozo[3027]: {"at_s":12.975,"machine":"g5","took_s":1.278940215,"what":"woke"}
+1798664198.797305 w0 bozo[3027]: {"at_s":13.182,"machine":"g7","took_s":1.486047544,"what":"woke"}
+1798664198.797305 w0 bozo[3027]: {"at_s":11.709,"what":"clear"}
+1798664198.831113 w0 bozo[3027]: {"machines":22,"moved":20,"woken":2,"asleep":0,"stopped":[],"lost":[],"empty_after_s":11.695346051,"clear_after_s":11.708669415}
