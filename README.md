@@ -4,6 +4,8 @@ A cloud can take a spot server back with as little as 30 seconds of notice. bozo
 
 Made for the virtax holiday hackathon, December 2026.
 
+**See it in 35 seconds, without a server:** `./replay` plays two recorded runs side by side, one with virtax's own drain and one with bozo. It needs Python 3 and nothing else.
+
 ## Does it work?
 
 22 machines run on one server. It gets 30 seconds of notice, and is then killed without a goodbye. A machine counts as saved when it runs on another server, still knows a secret that was only ever in its memory, and its disk is right.
@@ -83,7 +85,7 @@ The order, the pace, the deadline and the choice between moving and hibernating 
 
 ## Run it
 
-You need a Virtax 0.1.26 cluster with a shared pool and at least two workers.
+You need a Virtax cluster with a shared pool and at least two workers. bozo was built and tested with 0.1.26, and [works with 0.1.27](results/newer/README.md).
 
 ```sh
 cargo build --release

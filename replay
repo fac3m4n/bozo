@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Plays two recorded runs side by side: one server with 22 machines gets 30 seconds, once with virtax's own drain and
+once with bozo. It needs no server and nothing installed but Python 3.
+
+  ./replay              at real speed, 35 seconds
+  ./replay --speed 3    faster
+  ./replay --end        only how it ended
+
+Both runs were made on the same four EC2 servers within a quarter of an hour (virtax 0.1.27, 30 December 2026). What is drawn
+is how many machines virtax itself said were on the server, twice a second: results/replay/*-left.txt.
+"""
+import argparse, sys, time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent / "results" / "replay"
+GREEN, RED, YELLOW, GREY, BOLD, END = "\033[32m", "\033[31m", "\033[33m", "\033[90m", "\033[1m", "\033[0m"
+NOTICE, MACHINES, WIDTH = 30.0, 22, 11
+
+
+def recorded(name):
+    return [(float(at), int(left)) for at, left in (line.split() for line in (HERE / f"{name}-left.txt").read_text().splitlines())]
+
+
+def left_at(run, now):
+    return next((left for at, left in reversed(run) if at <= now), MACHINES)
+
+
+def rows(count, colour, height=2):
+    lines = []
+    for row in range(height):
+        here = max(0, min(WIDTH, count - row * WIDTH))
+        lines.append(colour + "■ " * here + GREY + "· " * (WIDTH - here) + END)
+    return lines
+
+
+def panel(title, run, now):
+    left, dead = left_at(run, now), now >= NOTICE
+    empty = next((at for at, count in run if count == 0), None)
+    out = [f"{BOLD}{title}{END}", ""]
+    out.append(f"on the server     {left:2d}" + (f"  {RED}lost with it{END}" if dead and left else ""))
+    out += rows(left, RED if dead else GREEN) + [""]
+    out.append(f"safe elsewhere    {MACHINES - left:2d}")
+    out += rows(MACHINES - left, GREEN) + [""]
+    if dead:
+        out.append(f"{BOLD}{RED if left else GREEN}{MACHINES - left} of {MACHINES} saved{END}")
+    else:
+        out.append(f"server empty after {empty:.0f} s" if empty is not None and now >= empty else "")
+    return out
+
+
+def seen(text):
+    for code in (GREEN, RED, YELLOW, GREY, BOLD, END):
+        text = text.replace(code, "")
+    return len(text)
+
+
+def draw(drain, bozo, now):
+    remains = max(0.0, NOTICE - now)
+    done = round(50 * remains / NOTICE)
+    head = f"{BOLD}{RED}The server is gone{END}" if not remains else f"{BOLD}{YELLOW}The server is taken back in {remains:4.1f} s{END}"
+    out = ["", f"  {head}", f"  {YELLOW}{'━' * done}{GREY}{'━' * (50 - done)}{END}", ""]
+    for one, other in zip(panel("virtax's drain", drain, now), panel("bozo", bozo, now)):
+        out.append("  " + one + " " * (36 - seen(one)) + other)
+    return out
+
+
+def main():
+    asked = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    asked.add_argument("--speed", type=float, default=1.0)
+    asked.add_argument("--end", action="store_true")
+    asked = asked.parse_args()
+    if asked.speed <= 0:
+        sys.exit("--speed is a number more than 0")
+    drain, bozo = recorded("drain"), recorded("bozo")
+    if asked.end or not sys.stdout.isatty():
+        print("\n".join(draw(drain, bozo, NOTICE)) + "\n")
+        return
+    begun = time.monotonic()
+    print("\033[2J\033[?25l", end="")
+    try:
+        while (now := (time.monotonic() - begun) * asked.speed) < NOTICE + 5:
+            print("\033[H" + "\n".join(line + "\033[K" for line in draw(drain, bozo, now)), end="\033[J", flush=True)
+            time.sleep(0.1)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        print("\033[?25h\n\n  Two recorded runs on EC2. What was measured, and what went wrong on the way: results/\n")
+
+
+if __name__ == "__main__":
+    main()
