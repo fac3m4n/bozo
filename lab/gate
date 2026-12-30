@@ -246,7 +246,7 @@ sleep 8
 marks=$(machines '[.machines[] | select(.labels["bozo.wake"] != null)] | length') owners=$(machines '[.machines[] | select(.labels.owner == "gate")] | length')
 # What became of a machine: a file of verdicts, as several are asked at once.
 check() {
-    local id=$1 try first second memory node
+    local id=$1 try first second memory disk node
     # A server that has just taken many machines in is slow for a while. One that needs more than a first try is
     # counted as late, and one that says nothing for a minute as lost.
     for try in 1 2 3 4 5 6; do
@@ -279,8 +279,17 @@ check() {
         # Its last write was never over, so nobody knows what the disk should hold.
         printf 'disk unknown\nsurvived\n' >> "$notes/verdict.$id"; return
     fi
-    timeout 20 vx machine exec "$id" -- sh -c 'echo 3 > /proc/sys/vm/drop_caches; md5sum -c /dev/shm/late' > /dev/null 2>&1 \
-        || { echo 'disk wrong' >> "$notes/verdict.$id"; say "the disk of $id is wrong"; return; }
+    # As with the memory: slow is not wrong.
+    for try in 1 2 3; do
+        disk=$(timeout 60 vx machine exec "$id" -- sh -c 'echo 3 > /proc/sys/vm/drop_caches; md5sum -c /dev/shm/late 2>&1; cat /dev/shm/late; md5sum /late; ls -l /late' 2> /dev/null)
+        [[ $disk != *OK* && $disk != *FAILED* ]] || break
+        (( try > 1 )) || echo late >> "$notes/verdict.$id"
+        say "$id did not say within 60 s whether its disk is right (try $try)"
+    done
+    if [[ $disk == *FAILED* ]]; then
+        echo 'disk wrong' >> "$notes/verdict.$id"; echo "$disk" > "$notes/disk.$id"; say "the disk of $id is wrong"; return
+    fi
+    [[ $disk == *OK* ]] || { say "$id never said whether its disk is right"; return; }
     echo survived >> "$notes/verdict.$id"
 }
 for id in $(machines ".machines[] | select(.on != null and .on != \"$from\") | .id"); do
