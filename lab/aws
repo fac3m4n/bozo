@@ -6,8 +6,10 @@
 #   lab/aws ssh CMD   run a command on ctl
 #   lab/aws status    what there is, and what it has cost so far, roughly
 #   lab/aws end NAME  end a server as AWS would, at the deadline of the notice that lab/gate gives with KILL=none
+#   lab/aws interrupt NAME   have EC2 itself give a spot server its notice of 2 minutes, and end it ($0.20)
 #   lab/aws down      remove all of it
 #
+# SPOT=1 makes w0 a spot instance. It needs the paid plan.
 # WORKER=r7i.large makes the workers of another type (16 GiB, $0.14 an hour each). 8 vCPUs in all are allowed.
 #
 # Every instance ends itself HOURS (3) after it was made, whatever happens to this script. SSH is open to the address
@@ -44,13 +46,16 @@ up() {
     aws ec2 authorize-security-group-ingress --group-id "$group" --protocol tcp --port 22 --cidr "$mine/32" > /dev/null 2>&1 || true
     # Looked at every minute, because a timer of shutdown's own is forgotten when the lab kills a server.
     printf '#!/bin/sh\necho "* * * * * root [ \\$(date +\\%%s) -lt %s ] || /sbin/shutdown -P now" > /etc/cron.d/bozo-end\n' $(($(date +%s) + hours * 3600)) > "$state/first"
+    local market
     for name in ctl w0 w1 w2; do
+        market=(--instance-initiated-shutdown-behavior terminate)
+        [[ $name != w0 || -z ${SPOT:-} ]] || market=(--instance-market-options 'MarketType=spot,SpotOptions={SpotInstanceType=one-time,InstanceInterruptionBehavior=terminate}')
         disks='{"DeviceName":"/dev/sda1","Ebs":{"VolumeSize":40,"VolumeType":"gp3","DeleteOnTermination":true}}'
         extra=''
         # The pool is a volume of its own, faster than a gp3 volume is unless asked.
         [[ $name != ctl ]] || { disks+=',{"DeviceName":"/dev/sdf","Ebs":{"VolumeSize":200,"VolumeType":"gp3","Throughput":500,"Iops":6000,"DeleteOnTermination":true}}'; extra=,SecondaryPrivateIpAddressCount=1; }
         aws ec2 run-instances --image-id "$image" --instance-type "$([[ $name == ctl ]] && echo "$type" || echo "$worker")" --key-name bozo --count 1 \
-            --cpu-options NestedVirtualization=enabled --instance-initiated-shutdown-behavior terminate \
+            --cpu-options NestedVirtualization=enabled "${market[@]}" \
             --metadata-options HttpTokens=required --user-data "file://$state/first" --block-device-mappings "[$disks]" \
             --network-interfaces "DeviceIndex=0,SubnetId=$subnet,Groups=$group,AssociatePublicIpAddress=true$extra" \
             --tag-specifications "ResourceType=instance,Tags=[$tags,{Key=Name,Value=$name}]" "ResourceType=volume,Tags=[$tags]" > /dev/null
@@ -89,6 +94,23 @@ case "${1:-}" in
     on) shift; on "$@" ;;
     copy) scp "${options[@]}" "$2" "ubuntu@$(of ctl PublicIpAddress):$3" ;;
     status) instances 'Tags[?Key==`Name`]|[0].Value,InstanceId,InstanceType,State.Name,LaunchTime,PublicIpAddress' ;;
+    interrupt)
+        id=$(of "$2" InstanceId)
+        account=$(aws sts get-caller-identity --query Account)
+        if ! aws iam get-role --role-name bozo-fis > /dev/null 2>&1; then
+            # It may interrupt what is tagged project=bozo, and nothing else.
+            aws iam create-role --role-name bozo-fis --tags "Key=project,Value=bozo" --assume-role-policy-document \
+                '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"fis.amazonaws.com"},"Action":"sts:AssumeRole","Condition":{"StringEquals":{"aws:SourceAccount":"'"$account"'"}}}]}' > /dev/null
+            aws iam put-role-policy --role-name bozo-fis --policy-name interrupt --policy-document \
+                '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"ec2:SendSpotInstanceInterruptions","Resource":"arn:aws:ec2:*:*:instance/*","Condition":{"StringEquals":{"aws:ResourceTag/project":"bozo"}}},{"Effect":"Allow","Action":"ec2:DescribeInstances","Resource":"*"}]}'
+            sleep 12
+        fi
+        template=$(aws fis create-experiment-template --description "bozo: interrupt $2" --role-arn "arn:aws:iam::$account:role/bozo-fis" --stop-conditions source=none --tags project=bozo \
+            --targets '{"it":{"resourceType":"aws:ec2:spot-instance","resourceArns":["arn:aws:ec2:'"$AWS_REGION:$account:instance/$id"'"],"selectionMode":"ALL"}}' \
+            --actions '{"interrupt":{"actionId":"aws:ec2:send-spot-instance-interruptions","parameters":{"durationBeforeInterruption":"PT2M"},"targets":{"SpotInstances":"it"}}}' --query experimentTemplate.id)
+        if [[ -z ${NOW:-} ]]; then say "waits until lab/gate is ready"; until on ctl 'test -e /tmp/bozo-ready'; do sleep 1; done; on ctl 'rm /tmp/bozo-ready'; fi
+        aws fis start-experiment --experiment-template-id "$template" --tags project=bozo --query experiment.state.status
+        say "EC2 was asked to take $2 back" ;;
     end)
         id=$(of "$2" InstanceId)
         say "waits for a notice on $2"
@@ -103,7 +125,10 @@ case "${1:-}" in
         if [[ -n ${ids// /} ]]; then aws ec2 terminate-instances --instance-ids $ids > /dev/null; aws ec2 wait instance-terminated --instance-ids $ids; fi
         aws ec2 delete-security-group --group-name bozo > /dev/null 2>&1 || true
         aws ec2 delete-key-pair --key-name bozo > /dev/null 2>&1 || true
+        for template in $(aws fis list-experiment-templates --query "experimentTemplates[?tags.project=='bozo'].id" 2> /dev/null); do aws fis delete-experiment-template --id "$template" > /dev/null; done
+        aws iam delete-role-policy --role-name bozo-fis --policy-name interrupt > /dev/null 2>&1 || true
+        aws iam delete-role --role-name bozo-fis > /dev/null 2>&1 || true
         say "left: instances [$(instances InstanceId)] volumes [$(aws ec2 describe-volumes --filters Name=tag:project,Values=bozo --query 'Volumes[].VolumeId')]"
         ;;
-    *) sed -n '5,9p' "$0" >&2; exit 2 ;;
+    *) sed -n '5,10p' "$0" >&2; exit 2 ;;
 esac

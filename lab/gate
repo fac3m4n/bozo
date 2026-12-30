@@ -24,6 +24,9 @@
 # SLOW=400mbit is the same from before the machines are made, and until the end of the run. WAIT (0) is how many seconds
 # pass between the last write of the machines and the notice, and MEMORY_MIB (256) is what each is given.
 #
+#      spot       the same, with a notice that is not ours: EC2 gives it to w0, a spot instance, and ends it (lab/aws
+#                 interrupt). NOTICE is then what EC2 gives, 120 s. Takes KILL=none, and lab/agents up with CLOUD=real
+#
 # CALLS=1 holds a TCP connection open to every machine from before the notice to after the end, through the cluster's
 # public address (lab/calls). CALLER is the server it is held from, by its address; without it, the one this runs on.
 #
@@ -145,6 +148,14 @@ leave() {
             # Its log is read as it is written: what is only on the server is lost with it.
             "$here/agents" follow "$from" > "$notes/bozo.log" 2>&1 &
             sleep 1; "$here/agents" notice "$from" "$notice" ;;
+        spot)
+            "$here/agents" follow "$from" > "$notes/bozo.log" 2>&1 &
+            sleep 1; touch /tmp/bozo-ready; say "ready for EC2's own notice"
+            for _ in $(seq 3000); do grep -q "is taken back" "$notes/bozo.log" && break; sleep 0.2; done
+            grep -q "is taken back" "$notes/bozo.log" || { say "no notice came"; exit 1; }
+            # The log says when the agent heard it.
+            begun=$(grep -m1 "is taken back" "$notes/bozo.log" | cut -d' ' -f1)
+            echo "$begun $notice $way" > /tmp/bozo-notice ;;
         *) say "no such way: $way"; exit 2 ;;
     esac
 }
@@ -203,7 +214,7 @@ while (( $(echo "$(since "$begun") < $notice" | bc) )); do
     left=$(machines "[.machines[] | select(.on == \"$from\")] | length")
     printf '%s %s\n' "$(since "$begun")" "$left" >> "$notes/left"
     if [[ $left == 0 && $left_all == null ]]; then left_all=$(since "$begun"); fi
-    if [[ ${CUT:-} == empty && $way == agent ]]; then
+    if [[ ${CUT:-} == empty && ( $way == agent || $way == spot ) ]]; then
         [[ $left != 0 ]] || break
         sleep 0.1
     elif [[ ${CUT:-} == empty ]]; then
@@ -221,7 +232,7 @@ at_kill=$(tail -1 "$notes/left" | cut -d' ' -f2)
 wait
 asleep=0
 at_cut=$(machines '[.machines[] | select(.phase == "hibernated")] | length')
-if [[ $way == agent && -z ${FULL:-} ]]; then
+if [[ ( $way == agent || $way == spot ) && -z ${FULL:-} ]]; then
     for _ in $(seq 60); do [[ $(machines '[.machines[] | select(.phase == "hibernated")] | length') == 0 ]] && break; sleep 1; done
 fi
 if [[ -n ${FULL:-} ]]; then
@@ -240,7 +251,10 @@ for id in $(machines ".machines[] | select(.on != null and .on != \"$from\") | .
     sleep 0.5
     second=$(timeout 10 vx machine exec "$id" -- cat /dev/shm/n 2> /dev/null)
     (( ${second:-0} > $(sed -n 2p <<< "$first") )) || { say "$id does not go on counting"; continue; }
-    timeout 60 vx machine exec "$id" -- sh -c '[ ! -e /dev/shm/sum ] || md5sum -c /dev/shm/sum' > /dev/null 2>&1 || { say "the memory of $id is wrong"; continue; }
+    # A machine that cannot answer is not one that remembers wrongly. Neither counts as saved.
+    memory=$(timeout 60 vx machine exec "$id" -- sh -c '[ ! -e /dev/shm/sum ] || md5sum -c /dev/shm/sum 2>&1' 2> /dev/null)
+    if [[ $memory == *FAILED* ]]; then say "the memory of $id is wrong"; continue; fi
+    [[ $memory == *OK* ]] || { say "$id did not say within 60 s whether its memory is right"; continue; }
     if ! timeout 10 vx machine exec "$id" -- test -s /dev/shm/late > /dev/null 2>&1; then
         # Its last write was never over, so nobody knows what the disk should hold.
         disks_unknown=$((disks_unknown + 1)); survived=$((survived + 1)); continue

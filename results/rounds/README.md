@@ -37,3 +37,11 @@ Round 3 of seed 3 was an easy one: 22 small machines, a fast network, 30 s. bozo
 The repair had bozo save four machines, take what they reached for the most the server can do, and hold the others back for that. But four machines are slow by themselves, whatever the server can do. Now it saves ever more at once, and stops adding only when that makes it no faster. Two tests keep both sides in place: a slow server that looked fast, and a fast one that looked slow.
 
 With that, the easy round was run three times: 22 of 22 each, and the server was empty after 12.8, 14.2 and 13.9 s. The round that once lost everything was run twice: 24 of 24 each, after 33.6 and 51.1 s of its 60.
+
+## Saved from one server, lost on the next
+
+Round 73 of seed 4, in the night to 30 December: 14 small machines and one of 2.5 GiB that never rests. bozo emptied the server in 12 s of its 60. The test then counted only 11 of 15.
+
+`w1` had taken 7 of the small ones and the large one, and ran out of memory 2 minutes and 46 seconds after the notice. Linux ended the large machine there, and Virtax's worker restarted ([its log](lost-4-73.txt)). So one machine was lost for certain. The other three did not answer the test in time. For two of them it said that their memory was wrong, but it said that of every machine that took longer than 60 s. We did not find a wrong checksum, and cannot rule one out for that round. The test now tells the two apart.
+
+**This is not solved.** Virtax chooses where a machine goes, and bozo does not check whether that server can bear it.
