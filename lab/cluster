@@ -18,7 +18,7 @@ cluster=$lab/cluster
 bin=$lab/bin
 subsystem=nqn.2026-12.lab:pool
 # lab/aws writes its own servers' addresses to this file.
-NODES="ctl=10.77.0.10 w0=10.77.0.20 w1=10.77.0.21 w2=10.77.0.22" INGRESS=10.77.0.11 POOL=/dev/disk/by-id/virtio-pool
+NODES="ctl=10.77.0.10 w0=10.77.0.20 w1=10.77.0.21 w2=10.77.0.22" INGRESS=10.77.0.11 POOL=/dev/disk/by-id/virtio-pool KEEP=4GiB
 [[ ! -f $lab/nodes ]] || . "$lab/nodes"
 read -ra nodes <<< "$NODES"
 ctl=${nodes[0]#*=}
@@ -115,7 +115,7 @@ outside = "$(card "${nodes[1]#*=}")"
 # Without put_away a machine wakes only where twice its memory is free. overcommit stays at what it is without it.
 # keep: by default the machines may hold all but 2 GiB. What Virtax and the kernel need themselves is more than that on
 # a server of 8 GiB, and Linux then ends a machine before enough is put away.
-put_away = { file = "/var/lib/virtax/put-away", size = "8GiB", keep = "4GiB" }
+put_away = { file = "/var/lib/virtax/put-away", size = "8GiB", keep = "$KEEP" }
 overcommit = 1.0
 
 [cluster.worker.storage.target]

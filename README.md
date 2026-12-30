@@ -105,7 +105,7 @@ CALLS=1 lab/gate bozo 30     # with a connection held open to every machine
 
 ## What it does not do
 
-- **Save a server that dies without notice.** That needs copies made all the time.
+- **Save a server that dies without notice.** That needs copies made all the time. AWS itself calls its notices [best effort](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-instance-termination-notices.html), so now and then one may not come.
 - **Rescue a server that is overloaded already.** One that was nearly out of memory lost all 24 machines in a test. That round is safe now with the guard, and still loses some without it ([the story](results/rounds/README.md)).
 - **Beat physics.** What cannot be saved within the notice is lost, and bozo says which machines those are.
 - **Keep a server safe whose machines never rest.** It says `NOT SAFE`, and tries again ever more rarely, as each try slows such a machine for a minute or two ([details](results/guard/README.md)).
