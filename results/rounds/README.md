@@ -7,7 +7,8 @@
 | [Seed 1, 1 to 12](2026-12-29-first-12.jsonl), 29 December | before the changes below | 189 | 189 | none |
 | [Seed 2, 1 to 5](2026-12-29-seed-2-first-5.jsonl), 29 December | before the changes below | 71 | 47 | **round 4: all 24** |
 | [Seed 3, 1 to 4](2026-12-29-seed-3-first-4.jsonl), 29 December | with those changes | 49 | 47 | **round 3: 2 of 22** |
-| [Six chosen hard rounds](2026-12-29-six-hard.jsonl), 29 December | as it is now | 138 | 138 | none |
+| [Six chosen hard rounds](2026-12-29-six-hard.jsonl), 29 December | that shortcoming repaired | 138 | 138 | none |
+| [Seed 4, 1 to 98](2026-12-30-seed-4-first-98.jsonl), night to 30 December. One has no result, as its machines did not all start | the same | 1,390 | 1,365 | **73: 4 of 15, 98: 21 of 22** |
 
 ## The round that lost everything
 
@@ -45,3 +46,9 @@ Round 73 of seed 4, in the night to 30 December: 14 small machines and one of 2.
 `w1` had taken 7 of the small ones and the large one, and ran out of memory 2 minutes and 46 seconds after the notice. Linux ended the large machine there, and Virtax's worker restarted ([its log](lost-4-73.txt)). So one machine was lost for certain. The other three did not answer the test in time. For two of them it said that their memory was wrong, but it said that of every machine that took longer than 60 s. We did not find a wrong checksum, and cannot rule one out for that round. The test now tells the two apart.
 
 **This is not solved.** Virtax chooses where a machine goes, and bozo does not check whether that server can bear it.
+
+## Twenty woken at once
+
+Round 98 of seed 4: 22 machines, and no other server with room. bozo had all of them off the server after 11.5 s of 30, 20 of them asleep in the pool. That was right. Then the test made room, first on `w1` and some seconds later on `w2`. In between, bozo's agent saw room and woke all 20, and every one went to `w1`. It ran out of memory, and Linux ended one machine after the other.
+
+Virtax lets a worker that puts memory away be given more than it has, so it did not refuse. bozo now wakes at most 4 at a time, and only while some worker has room both by what is in use and by what was given out, with 15% to spare. Until then a machine stays asleep, where it is safe.
