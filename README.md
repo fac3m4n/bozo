@@ -89,6 +89,42 @@ Prices from `scripts/spot-prices`, 30 December 2026 ([all](results/spot-prices-2
 
 ## How it works
 
+```mermaid
+flowchart LR
+    cloud["The cloud<br/>AWS, Google or a file"]
+    control["Virtax's control node"]
+    subgraph dying["Spot server that is taken back"]
+        agent["bozo agent"]
+        module["Virtax's kernel module"]
+        machines["Running machines"]
+    end
+    subgraph others["Other servers, bozo agent on each"]
+        safe["The same machines,<br/>memory and connections kept"]
+    end
+    pool[("Shared pool")]
+    cloud -- "notice" --> agent
+    module -- "what is not saved yet" --> agent
+    agent -- "move, hibernate, wake" --> control
+    machines == "live move" ==> safe
+    machines -- "hibernate" --> pool
+    pool -- "wake where there is room" --> safe
+```
+
+What happens to each machine:
+
+```mermaid
+flowchart TD
+    notice(["Notice"]) --> fence["Fence the server, ask every machine how it is"]
+    fence --> time{"Can it be moved, with time left<br/>to hibernate all if that fails?"}
+    time -- "yes" --> move["Move it live"]
+    time -- "no, or the server is overloaded" --> sleep["Hibernate it into the pool"]
+    move -- "called off" --> sleep
+    move -- "done" --> runs(["Runs on another server"])
+    sleep --> room{"Has a server room?"}
+    room -- "yes" --> wake["Wake it there"] --> runs
+    room -- "not yet" --> asleep["Sleeps in the pool, safe"] --> room
+```
+
 A machine can leave a server in two ways, and each has a catch:
 
 | | The machine | The catch |
