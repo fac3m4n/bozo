@@ -209,7 +209,7 @@ unsaved=$(ssh "$at" "sudo python3 -" < "$here/unsaved" 2> /dev/null | jq -s 'map
 free=$(timeout 10 ssh "$at" "awk '/MemAvailable/ {print int(\$2 / 1024)}' /proc/meminfo" 2> /dev/null || echo null)
 say "notice: $notice s, ${unsaved:-?} MiB unsaved, ${free:-?} MiB of memory left on $from"
 begun=$(now) left_all=null
-echo "$begun $notice $way" > /tmp/bozo-notice  # for lab/show
+[[ $way == spot ]] || echo "$begun $notice $way" > /tmp/bozo-notice  # for lab/show; the cloud's own comes later
 leave
 while (( $(echo "$(since "$begun") < $notice" | bc) )); do
     left=$(machines "[.machines[] | select(.on == \"$from\")] | length")

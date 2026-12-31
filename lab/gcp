@@ -6,6 +6,7 @@
 #   lab/gcp ssh CMD         run a command on ctl
 #   lab/gcp round           make 22 machines on w0, with a connection open to each, and wait for Google's notice
 #   lab/gcp interrupt NAME  have Google preempt a spot VM: the real notice, and the real end (when lab/gate is ready)
+#   lab/gcp result          how the round ended: machines, connections, disks
 #   lab/gcp start NAME      start it again afterwards
 #   lab/gcp status          what there is
 #   lab/gcp down            remove all of it
@@ -85,6 +86,13 @@ EOF
         until on ctl 'test -e /tmp/bozo-ready'; do sleep 1; done; on ctl 'rm /tmp/bozo-ready'
         say "Google is asked to take $2 back"
         g instances simulate-maintenance-event "$2" --zone="$zone" 2>&1 | tail -1 ;;
+    result)
+        on ctl 'until test -s lab/round.jsonl; do sleep 1; done; cat lab/round.jsonl' | jq -r '"",
+            "  machines running elsewhere, memory right    \(.survived) of \(.machines)",
+            "  connections still open, no answer missing   \(.calls.kept) of \(.calls.connections)",
+            "  disks wrong                                 \(.disks_wrong)",
+            "  w0 was empty after                          \(.empty_after_s | round) s",
+            "  pause of a connection, median               \(.calls.silent_median_s) s", ""' ;;
     start) g instances start "$2" --zone="$zone" > /dev/null 2>&1; answers "$2"; say "$2 is back" ;;
     status) g instances list --format='table[no-heading](name,machineType.basename(),scheduling.provisioningModel,status,creationTimestamp)' ;;
     down)
@@ -93,5 +101,5 @@ EOF
         g firewall-rules delete bozo-ssh bozo-inside > /dev/null 2>&1 || true
         rm -f "$state"/*.ip
         say "left: VMs [$(g instances list --format='value(name)' 2> /dev/null)] disks [$(g disks list --format='value(name)' 2> /dev/null)]" ;;
-    *) sed -n '5,11p' "$0" >&2; exit 2 ;;
+    *) sed -n '5,12p' "$0" >&2; exit 2 ;;
 esac

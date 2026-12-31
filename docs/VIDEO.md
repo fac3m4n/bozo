@@ -51,6 +51,7 @@ lab/gcp up
 lab/gcp round                                                   # 22 machines; ends when all is ready
 lab/gcp ssh 'eval "$(bin/cluster env)"; bin/show'               # film this window
 lab/gcp interrupt w0                                            # in another window: Google takes the server
+lab/gcp result                                                  # film this too: machines and connections, counted
 ```
 
 **Never cut between the notice and the empty server.** The wait of nearly two minutes after that may be sped up, with a word on the screen that says so.
