@@ -4,6 +4,7 @@
 #
 #   lab/gcp up              make ctl, w0, w1 and w2, install virtax on them, and put the lab's programs on ctl
 #   lab/gcp ssh CMD         run a command on ctl
+#   lab/gcp round           make 22 machines on w0, with a connection open to each, and wait for Google's notice
 #   lab/gcp interrupt NAME  have Google preempt a spot VM: the real notice, and the real end (when lab/gate is ready)
 #   lab/gcp start NAME      start it again afterwards
 #   lab/gcp status          what there is
@@ -71,6 +72,15 @@ case "${1:-}" in
     ssh) shift; on ctl "$@" ;;
     on) shift; on "$@" ;;
     copy) scp "${options[@]}" -q "$2" "ubuntu@$(address ctl):$3" ;;
+    round)
+        on ctl 'cat > round.sh' <<'EOF'
+cd ~; eval "$(bin/cluster env)"; . lab/nodes; export CALLS=1 CALLER=$(tr ' ' '\n' <<< "$NODES" | sed -n 's/^w1=//p') KILL=none
+rm -f lab/round.jsonl lab/round.log /tmp/bozo-ready /tmp/bozo-notice; CLOUD=google bin/agents up
+bin/gate spot 120 22 64 > lab/round.jsonl 2> lab/round.log
+EOF
+        on ctl 'nohup bash round.sh > lab/round.out 2>&1 < /dev/null & sleep 1'
+        say "making 22 machines; when w0 shows all of them and this ends, all is ready"
+        until on ctl 'test -e /tmp/bozo-ready'; do sleep 2; done; say "ready: lab/gcp interrupt w0" ;;
     interrupt)
         until on ctl 'test -e /tmp/bozo-ready'; do sleep 1; done; on ctl 'rm /tmp/bozo-ready'
         say "Google is asked to take $2 back"
@@ -83,5 +93,5 @@ case "${1:-}" in
         g firewall-rules delete bozo-ssh bozo-inside > /dev/null 2>&1 || true
         rm -f "$state"/*.ip
         say "left: VMs [$(g instances list --format='value(name)' 2> /dev/null)] disks [$(g disks list --format='value(name)' 2> /dev/null)]" ;;
-    *) sed -n '5,10p' "$0" >&2; exit 2 ;;
+    *) sed -n '5,11p' "$0" >&2; exit 2 ;;
 esac

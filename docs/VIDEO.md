@@ -48,6 +48,7 @@ A screen recording with a voice. Judges score the technology, so nearly all of i
 
 # Part 2. The servers and the machines are made first, which takes some 15 minutes and is not filmed.
 lab/gcp up
+lab/gcp round                                                   # 22 machines; ends when all is ready
 lab/gcp ssh 'eval "$(bin/cluster env)"; bin/show'               # film this window
 lab/gcp interrupt w0                                            # in another window: Google takes the server
 ```

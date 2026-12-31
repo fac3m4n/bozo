@@ -10,7 +10,8 @@
 | [Six chosen hard rounds](2026-12-29-six-hard.jsonl), 29 December | that shortcoming repaired | 138 | 138 | none |
 | [Seed 4, 1 to 98](2026-12-30-seed-4-first-98.jsonl), night to 30 December. One has no result, as its machines did not all start | the same | 1,390 | 1,365 | **73: 4 of 15, 98: 21 of 22** |
 | [Seed 6, 1 to 79](2026-12-30-seed-6-first-79.jsonl), 30 December. Four have no result | with paced wakes, the queue of a minute, and `keep` | 1,199 | 1,195 | 2: 1 of 24, 77: 3 of 14 |
-| **[Seed 8, 1 to 40](2026-12-30-seed-8-final-40.jsonl)**, 30 December. 12 machines answered late, and were right | **final version** | **558** | **558** | **none** |
+| **[Seed 8, 1 to 40](2026-12-30-seed-8-final-40.jsonl)**, 30 December. 12 machines answered late, and were right | the version before the last two changes | 558 | 558 | none |
+| **[Seed 9, 1 to 110](2026-12-31-seed-9-final-110.jsonl)**, night to 31 December. 63 answered late, and were right | **final version** | **1,561** | **1,556** | **50: 5 of 22** |
 
 ## The round that lost everything
 
