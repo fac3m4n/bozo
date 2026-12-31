@@ -1,40 +1,60 @@
-# The video: 2 minutes 45 seconds
+# The video: under 3 minutes
 
-Judges score the technology only, so the screen shows it working for most of the time. 3 minutes is the limit.
+A screen recording with a voice. Judges score the technology, so nearly all of it shows bozo running.
+
+## What to say, and what is on the screen
+
+**1. `./replay`, from its start (35 s)**
+
+> Spot servers cost up to ninety percent less. But the cloud can take them back at any moment, and everything in memory is gone.
+>
+> These are two recorded runs on real servers. Twenty-two virtual machines, thirty seconds of notice. On the left is virtax's own drain. It is made for maintenance, so it is slow and careful. On the right is bozo.
+>
+> Drain saved twelve. Bozo saved all twenty-two.
+
+**2. Google, live: `lab/show` (55 s)**
+
+> Now live, on Google Cloud. This is a real spot server with twenty-two machines, and each one has an open connection. I ask Google to take the server back. The notice is real, and so is the end.
+>
+> Bozo hears the notice by itself and starts moving machines, while they keep running. After about ten seconds, the server is empty.
+>
+> I speed up the wait here. Now Google cuts the server off. All twenty-two machines are still running, and every connection is still open.
+
+**3. `src/rescue.rs`, the head of the file and the loop (40 s)**
+
+> The hard part is that a live move cannot be taken back. If the server dies during a move, that machine is lost. So bozo starts a move only if there is still time to save everything another way.
+>
+> That other way is hibernation. The memory goes into virtax's shared pool, and another server wakes the machine later. This works even when every other server is full.
+
+**4. The README: "A server with too much memory for its notice" (25 s)**
+
+> And if a server holds too much for its notice, bozo saves some of it early. It asks virtax's kernel module what is not saved yet. In this test, drain saved none of five machines, and bozo saved all five.
+
+**5. The README: "What it does not do" (15 s)**
+
+> We killed servers hundreds of times. Some rounds lost machines, and those are written down too. Bozo runs on the released virtax, without a patch. Thank you.
 
 ## Before recording
 
-- Two terminals side by side, font size 18 or more, dark background. Left: the test. Right: `lab/show`.
-- On the lab's server, in both: `export PATH=$HOME/lab/bin:$HOME/bin:$PATH; eval "$(cluster env)"`
-- Every test needs a minute or two to make its machines. Record all of it and cut that part out. **Never cut between the notice and the end**: the countdown has to run through.
-- Do a whole round without recording first.
-
-## The script
-
-| Time | On the screen | What you say |
-|---|---|---|
-| 0:00 | `lab/show`: 22 green squares on `w0` | "These are 22 running virtual machines on one server. Every one of them has something in memory that is nowhere else. It is a spot server: it costs much less, but the cloud can take it back, and then you have as little as 30 seconds." |
-| 0:15 | Left: `gate drain 30`. The countdown begins | "This is what virtax does today. Drain moves two machines every five seconds. It was made for upkeep, not for a deadline." |
-| 0:40 | `w0 is gone`, ten red squares, `12 of 22 saved` | "The server is really killed here. Twelve made it. Ten lost everything they had in memory." |
-| 0:50 | Left: `gate agent 30`. The countdown begins | "The same again with bozo. Its agent on the server hears the notice by itself. It moves machines live while there is time, and measures how fast that goes." |
-| 1:10 | `w0` is empty, `22 of 22 saved` | "Everything it cannot move in time, it hibernates into the shared pool, and another server wakes it. All 22 are running, with their memory. The test checks a secret in each one." |
-| 1:25 | The table from the README: 5 machines, slow network | "But what if a server holds more than 30 seconds can save? Here are five machines with five gigabytes, on a slow network. In 30 seconds, one of them fits." |
-| 1:40 | The agent's log: `saved 790 MiB … ahead` | "So bozo does not wait for the notice. Virtax's kernel module knows, to the page, what each machine has not saved. When that would not fit any more, bozo saves some of it ahead of time." |
-| 2:00 | The same table, the row with 5 and 5 | "With this guard, five of five survive. Without it, one at best. With virtax's own drain, none. And if it cannot keep a server safe, it says so now, and not when it is too late." |
-| 2:15 | `src/rescue.rs`, then `cargo test` | "The hard part is that a live move cannot be taken back. So bozo begins one only if there is still time to save everything after it fails. Two thousand random rescues test that rule." |
-| 2:30 | The README's section "What it does not do" | "We ran it on real EC2 servers too. We found a fault there that stops virtax machines, and reported it with a workaround. What bozo cannot do is in the README. Thank you." |
+- One terminal, dark, letters of size 18 or more. The browser with the README in a second window.
+- Turn notifications off. No key, account number or billing page may be on the screen.
+- Read the text aloud twice. It is meant to be spoken slowly.
+- Each part can be recorded by itself and joined afterwards.
 
 ## Commands
 
 ```sh
-gate drain 30                                                  # 12 of 22
-READY_FOR=120s SAVE_RATE=400 agents up; gate agent 30          # 22 of 22
-# The slow network takes about 4 minutes. Record only the agent's log and the result.
-READY_FOR=30s agents up; SLOW=400mbit MEMORY_MIB=1200 WAIT=160 gate agent 30 5 900
+./replay                                                        # part 1
+
+# Part 2. The servers and the machines are made first, which takes some 15 minutes and is not filmed.
+lab/gcp up
+lab/gcp ssh 'eval "$(bin/cluster env)"; bin/show'               # film this window
+lab/gcp interrupt w0                                            # in another window: Google takes the server
 ```
 
-## Check before handing in
+**Never cut between the notice and the empty server.** The wait of nearly two minutes after that may be sped up, with a word on the screen that says so.
 
-- The numbers said are the README's, and the README's are in `results/`.
-- No key, no address of a real server and no account number is on the screen.
-- It plays without signing in anywhere, for example as an unlisted YouTube video.
+## Before handing in
+
+- Every number said is in the README, and its raw line in `results/`.
+- It is shorter than 3:00, and plays without signing in.
